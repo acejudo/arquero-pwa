@@ -1,0 +1,755 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-jnxEAQ8FrSDKMWJF/WRl5I6TI5iqlGwVRoxqsPoGgU4='; style-src 'sha256-L1hEe2XPNlif66NDfnb62KmLGelAxN5XwGVUKKF/gMg='; font-src 'self'; img-src 'self'; manifest-src 'self'; worker-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#3a8fd8">
+<meta name="description" content="Tensa el arco, calcula la parábola y acierta en todas las dianas. Niveles con viento y dianas que se mueven.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Arquero</title>
+<style>
+:root{color-scheme:dark;--bg:#3a8fd8;--bg2:#bfe6ff;--ink:#f3f6ff;--dim:#a9b8d8;--panel:#1c2747;--edge:rgba(255,255,255,.16);--accent:#ffd93a}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0}
+body{background:#9fd6ff;color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden;touch-action:manipulation;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+.app{position:relative;height:100%}
+main{position:absolute;inset:0}
+#cv{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:crosshair}
+/* la cabecera flota sobre el cielo; solo sus botones y el gato reciben toques, el resto deja apuntar */
+header{position:absolute;z-index:6;top:0;left:0;right:0;display:flex;align-items:center;gap:10px;padding:calc(env(safe-area-inset-top,0px) + 8px) max(env(safe-area-inset-right,0px),14px) 4px max(env(safe-area-inset-left,0px),14px);pointer-events:none}
+.lvl{flex:0 1 auto}
+.lvl h1{font:800 clamp(22px,3.6vw,34px)/1 system-ui,sans-serif;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 2px 6px rgba(10,40,90,.45)}
+.lvl p{margin:2px 0 0;color:#f2f9ff;font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 1px 4px rgba(10,40,90,.55)}
+.btns{display:flex;gap:6px;flex:none;margin-left:auto;pointer-events:auto}
+.ib.arm{background:#5a1630;border-color:#ff3b4e}
+.petw{position:relative;flex:none;pointer-events:auto}
+.pet{width:42px;height:42px;cursor:pointer;touch-action:manipulation;transform-origin:50% 90%}
+.pet svg{width:100%;height:100%;display:block;overflow:visible}
+.pet .v{display:none}
+.pet[data-f=idle] :is(.c-eo,.c-mw),.pet[data-f=hello] :is(.c-eh,.c-mo),.pet[data-f=happy] :is(.c-eh,.c-mo),.pet[data-f=party] :is(.c-eh,.c-mo,.c-st),.pet[data-f=worried] :is(.c-eo,.c-br,.c-mf,.c-sw),.pet[data-f=think] :is(.c-el,.c-mr),.pet[data-f=sleep] :is(.c-ec,.c-mw,.c-z){display:inline}
+.pet[data-f=angry] .c-an{display:inline}
+.pet[data-f=angry]{animation:hiss .08s linear 10 alternate}
+@keyframes hiss{from{transform:translateX(-1.5px) rotate(-3deg)}to{transform:translateX(1.5px) rotate(3deg)}}
+.pet[data-f=angry] .c-ear{animation:none;transform:rotate(-13deg) translateY(1px)}
+.pet[data-f=angry] .c-ear+.c-ear{transform:rotate(13deg) translateY(1px)}
+.pet .c-ag{transform-box:fill-box;transform-origin:center;animation:throb .45s ease-in-out infinite alternate}
+@keyframes throb{to{transform:scale(1.3)}}
+.pet .c-eo{transform-box:fill-box;transform-origin:center;animation:blink 4.5s infinite}
+@keyframes blink{0%,94%,100%{transform:scaleY(1)}97%{transform:scaleY(.1)}}
+.pet .c-ear{transform-box:fill-box;transform-origin:50% 100%;animation:twitch 7s infinite}
+@keyframes twitch{0%,90%,100%{transform:rotate(0)}93%{transform:rotate(-12deg)}96%{transform:rotate(4deg)}}
+.pet.hop{animation:hop .5s cubic-bezier(.3,1.6,.5,1)}
+@keyframes hop{30%{transform:translateY(-9px) rotate(-6deg)}60%{transform:translateY(0) rotate(4deg)}}
+.pet[data-f=hello]{animation:tilt 1s ease-in-out}
+@keyframes tilt{25%{transform:rotate(-10deg)}50%{transform:rotate(8deg)}75%{transform:rotate(-5deg)}}
+.pet .c-z{animation:zz 2.4s ease-in-out infinite}
+@keyframes zz{0%{opacity:0;transform:translate(0,4px)}40%{opacity:1}100%{opacity:0;transform:translate(6px,-8px)}}
+.say{position:absolute;left:2px;top:calc(100% + 8px);background:#f4efff;color:#2a1f5c;font:700 15px/1.2 system-ui,sans-serif;padding:7px 12px;border-radius:12px;border:2px solid var(--say,#f4efff);white-space:nowrap;box-shadow:0 6px 16px rgba(0,0,0,.35);opacity:0;transform:translateY(-4px) scale(.9);transform-origin:16px 0;transition:opacity .18s,transform .18s;pointer-events:none}
+.say::before{content:"";position:absolute;left:14px;top:-7px;border:6px solid transparent;border-top:0;border-bottom:7px solid var(--say,#f4efff)}
+.say.on{opacity:1;transform:none}
+@media(max-width:374px){.pet{width:34px;height:34px}}
+.ib{width:44px;height:44px;border-radius:50%;border:1px solid rgba(255,255,255,.4);background:rgba(16,36,78,.42);color:#fff;display:grid;place-items:center;cursor:pointer;touch-action:manipulation}
+.ib:active{transform:scale(.92)}
+.ib:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.ib svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.ib:disabled{opacity:.35;cursor:default}
+.card .ib{background:rgba(255,255,255,.07);border-color:var(--edge)}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translate(-50%,20px);opacity:0;background:#1c2747;border:1px solid var(--edge);padding:10px 16px;border-radius:14px;transition:.25s;z-index:20;pointer-events:none;max-width:calc(100% - 32px);text-align:center}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+.veil{position:fixed;inset:0;z-index:30;background:rgba(5,12,30,.55);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);display:grid;place-items:center;padding:12px}
+.card{width:min(380px,100%);max-height:100%;overflow:auto;background:var(--panel);border:1px solid var(--edge);border-radius:24px;padding:20px 22px;position:relative}
+.card h2{font:800 28px/1.05 system-ui,sans-serif;margin:0 0 6px}
+.card p{margin:0 0 14px;color:var(--dim)}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid var(--edge)}
+.row label,.row .lbl{flex:1}
+.row small{display:block;color:var(--dim);font-size:13px}
+.sw{appearance:none;-webkit-appearance:none;width:52px;height:30px;border-radius:15px;background:rgba(255,255,255,.18);position:relative;cursor:pointer;flex:none;margin:0}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:transform .2s}
+.sw:checked{background:#2f8ae0}
+.sw:checked::after{transform:translateX(22px)}
+.sm{height:44px;padding:0 16px;border-radius:12px;border:1px solid var(--edge);background:rgba(255,255,255,.1);color:var(--ink);font-size:15px;cursor:pointer}
+.sm.warn{background:#5a1630;border-color:#ff3b4e}
+.x{position:absolute;top:12px;right:12px}
+.big{display:block;width:100%;height:54px;border:0;border-radius:16px;background:linear-gradient(180deg,#ffe36a,#ffbf1f);color:#2a1a00;font:800 21px system-ui,sans-serif;cursor:pointer;box-shadow:0 5px 0 #b37d00}
+.big:active{transform:translateY(3px);box-shadow:0 2px 0 #b37d00}
+.alt{display:block;width:100%;margin-top:12px;height:44px;border-radius:14px;border:1px solid var(--edge);background:transparent;color:var(--ink);font:700 16px system-ui,sans-serif;cursor:pointer}
+.stars{display:flex;justify-content:center;gap:10px;margin:4px 0 10px;font:800 44px/1 system-ui,sans-serif}
+.stars span{color:rgba(255,255,255,.16)}
+.stars span.on{color:#ffd93a;text-shadow:0 3px 0 #b37d00}
+.stars span.on:nth-child(2){animation:pop .4s .15s both}
+.stars span.on:nth-child(3){animation:pop .4s .3s both}
+.stars span.on:nth-child(1){animation:pop .4s both}
+@keyframes pop{from{transform:scale(0)}70%{transform:scale(1.25)}to{transform:scale(1)}}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(58px,1fr));gap:8px}
+.lv{height:62px;border-radius:14px;border:1px solid var(--edge);background:rgba(255,255,255,.08);color:var(--ink);font:800 20px/1 system-ui,sans-serif;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
+.lv small{font-size:12px;letter-spacing:1px;color:#ffd93a}
+.lv.cur{border-color:#ffd93a;background:rgba(255,217,58,.14)}
+.phone{width:64px;height:64px;margin:0 auto 10px;display:block;fill:none;stroke:#fff;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;animation:turn 2s ease-in-out infinite}
+@keyframes turn{0%,30%{transform:rotate(0)}60%,100%{transform:rotate(-90deg)}}
+.drop{position:fixed;z-index:31;width:12px;height:12px;border-radius:50% 50% 50% 0;pointer-events:none;animation:fly 1.1s cubic-bezier(.2,.7,.4,1) forwards}
+@keyframes fly{from{transform:translate(0,0) scale(1);opacity:1}to{transform:translate(var(--dx),var(--dy)) scale(.4) rotate(220deg);opacity:0}}
+@media(max-height:420px){.card h2{font-size:24px}.card{padding:16px 18px}.stars{font-size:36px;margin:0 0 6px}.big{height:48px}.alt{margin-top:8px}}
+@media(prefers-reduced-motion:reduce){*{transition-duration:.01s!important;animation-duration:.01s!important}.pet,.pet *,.phone{animation:none!important}.drop{display:none}}
+</style>
+</head>
+<body>
+<div class="app">
+  <main><canvas id="cv" aria-label="Campo de tiro: arrastra hacia atrás para tensar el arco y suelta para disparar"></canvas></main>
+  <header>
+    <div class="lvl"><h1 id="title">Arquero</h1><p id="sub">Nivel 1</p></div>
+    <div class="petw" id="petw">
+      <div class="pet" id="pet" data-f="idle" role="img" aria-label="Gato mascota">
+        <svg viewBox="0 0 64 64" aria-hidden="true">
+          <g class="c-ear"><path d="M9 30 13 5 30 17z" fill="#f4efff"/><path d="M13 25 15 11 25 18z" fill="#ffadc6"/></g>
+          <g class="c-ear"><path d="M55 30 51 5 34 17z" fill="#f4efff"/><path d="M51 25 49 11 39 18z" fill="#ffadc6"/></g>
+          <ellipse cx="32" cy="37" rx="25" ry="21" fill="#f4efff"/>
+          <g fill="#ffadc6" opacity=".55"><circle cx="15" cy="44" r="4"/><circle cx="49" cy="44" r="4"/></g>
+          <path d="M1 38h11M2 45l10-2.5M63 38H52M62 45l-10-2.5" stroke="#b9b0dc" stroke-width="1.4" stroke-linecap="round"/>
+          <g class="v c-eo" fill="#2a1f5c"><ellipse cx="23" cy="35" rx="3.4" ry="4.4"/><ellipse cx="41" cy="35" rx="3.4" ry="4.4"/><circle cx="24.3" cy="33.3" r="1.2" fill="#fff"/><circle cx="42.3" cy="33.3" r="1.2" fill="#fff"/></g>
+          <path class="v c-eh" d="M19 37q4-6 8 0M37 37q4-6 8 0" fill="none" stroke="#2a1f5c" stroke-width="2.6" stroke-linecap="round"/>
+          <path class="v c-ec" d="M19 35q4 4 8 0M37 35q4 4 8 0" fill="none" stroke="#2a1f5c" stroke-width="2.4" stroke-linecap="round"/>
+          <g class="v c-el" fill="#2a1f5c"><ellipse cx="25.5" cy="33" rx="3.2" ry="4.2"/><ellipse cx="43.5" cy="33" rx="3.2" ry="4.2"/></g>
+          <path class="v c-br" d="M17.5 30.5l7.5-3M46.5 30.5l-7.5-3" stroke="#2a1f5c" stroke-width="2" stroke-linecap="round"/>
+          <path d="M29.8 41h4.4l-2.2 2.6z" fill="#ff7fa3"/>
+          <path class="v c-mw" d="M27 45q2.5 3 5 0q2.5 3 5 0" fill="none" stroke="#2a1f5c" stroke-width="1.8" stroke-linecap="round"/>
+          <path class="v c-mo" d="M26.5 45q5.5 9 11 0z" fill="#ff6f91" stroke="#2a1f5c" stroke-width="1.6" stroke-linejoin="round"/>
+          <path class="v c-mf" d="M28 48.5q4-4 8 0" fill="none" stroke="#2a1f5c" stroke-width="1.8" stroke-linecap="round"/>
+          <ellipse class="v c-mr" cx="33" cy="47.5" rx="2.2" ry="2.6" fill="#2a1f5c"/>
+          <g class="v c-an"><path d="M19.5 32.5 26.5 35.2Q26.5 39.5 23 39.5 19.5 39.5 19.5 35z M44.5 32.5 37.5 35.2Q37.5 39.5 41 39.5 44.5 39.5 44.5 35z" fill="#2a1f5c"/><path d="M16.5 28.5l10 4M47.5 28.5l-10 4" stroke="#2a1f5c" stroke-width="2.6" stroke-linecap="round"/><path d="M25.5 46.5q6.5-4 13 0q-1.5 5.5-6.5 5.5t-6.5-5.5z" fill="#2a1f5c" stroke="#2a1f5c" stroke-width="1.4" stroke-linejoin="round"/><path d="M27.6 45.6l1.3 3 1.2-3.6zM36.4 45.6l-1.3 3-1.2-3.6z" fill="#fff"/><path class="c-ag" d="M-1 17q3 .5 3-2.5M7 17q-3 .5-3-2.5M-1 21q3-.5 3 2.5M7 21q-3-.5-3 2.5" fill="none" stroke="#ff4d5e" stroke-width="2.2" stroke-linecap="round"/></g>
+          <path class="v c-sw" d="M55 20q3.5 5.5 0 8q-3.5-2.5 0-8z" fill="#7cc8ff"/>
+          <g class="v c-st" fill="#ffd93a"><path d="M3 4l1.6 3.4L8 9 4.6 10.6 3 14l-1.6-3.4L-2 9l3.4-1.6z"/><path d="M61 0l1.3 2.7L65 4l-2.7 1.3L61 8l-1.3-2.7L57 4l2.7-1.3z"/></g>
+          <text class="v c-z" x="51" y="9" fill="#cfc8ff" font-size="13" font-weight="800" font-family="system-ui,sans-serif">z</text>
+        </svg>
+      </div>
+      <div class="say" id="say" aria-live="polite"></div>
+    </div>
+    <div class="btns">
+      <button class="ib" id="bLevels" aria-label="Niveles" title="Niveles"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="6" height="6" rx="1.5"/><rect x="14" y="4" width="6" height="6" rx="1.5"/><rect x="4" y="14" width="6" height="6" rx="1.5"/><rect x="14" y="14" width="6" height="6" rx="1.5"/></svg></button>
+      <button class="ib" id="bRestart" aria-label="Reiniciar nivel" title="Reiniciar nivel"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg></button>
+      <button class="ib" id="bSet" aria-label="Ajustes" title="Ajustes"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg></button>
+    </div>
+  </header>
+</div>
+
+<div class="veil" id="win" hidden>
+  <div class="card"><h2 id="winT">¡Nivel superado!</h2><div class="stars" id="stars"><span>★</span><span>★</span><span>★</span></div><p id="winP"></p><button class="big" id="bNext">Siguiente nivel</button><button class="alt" id="bAgain">Repetir nivel</button></div>
+</div>
+
+<div class="veil" id="levels" hidden>
+  <div class="card">
+    <button class="ib x" id="bCloseL" aria-label="Cerrar"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    <h2>Niveles</h2>
+    <p>Supera un nivel para desbloquear el siguiente.</p>
+    <div id="grid"></div>
+  </div>
+</div>
+
+<div class="veil" id="set" hidden>
+  <div class="card">
+    <button class="ib x" id="bClose" aria-label="Cerrar"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    <h2>Ajustes</h2>
+    <p>La guía no tiene en cuenta el viento.</p>
+    <div class="row"><label for="oGuide">Guía de trayectoria<small>Puntos al apuntar; se acorta en niveles altos</small></label><input type="checkbox" class="sw" id="oGuide"></div>
+    <div class="row"><label for="oPet">Mascota<small>Un gato que comenta tus tiros</small></label><input type="checkbox" class="sw" id="oPet"></div>
+    <div class="row"><label for="oSound">Sonido<small>Arco, impactos y victoria</small></label><input type="checkbox" class="sw" id="oSound"></div>
+    <div class="row"><div class="lbl">Progreso<small>Borra niveles y estrellas</small></div><button class="sm" id="bReset">Empezar de cero</button></div>
+  </div>
+</div>
+
+<div class="veil" id="rot" hidden>
+  <div class="card">
+    <svg class="phone" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/></svg>
+    <h2>Gira el móvil</h2>
+    <p>Arquero se juega en horizontal: así las dianas quedan lejos y se ve toda la trayectoria.</p>
+    <button class="big" id="bRot">Jugar así</button>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+{
+/* ---------- constantes ---------- */
+const KEY='arquero-v1',RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+// Mundo lógico de 1200×600; el lienzo lo escala y apoya el suelo abajo. El cielo y la hierba se extienden fuera.
+const W=1200,H=600,GROUND=525,TOWER={x0:100,x1:200,y:430};
+const SH={x:150,y:356};             // hombro del arquero: de ahí sale la flecha
+const G=900,VMAX=1250,WINDK=22;     // gravedad, velocidad máxima de la flecha, aceleración por punto de viento
+const AMIN=-80*Math.PI/180,AMAX=60*Math.PI/180; // ángulos permitidos (negativo = hacia arriba)
+const ALEN=56;                      // largo de la flecha
+const RING=['#ffd93a','#ff3b4e','#3aa8ff','#2b2b38','#f6f6f6']; // del centro hacia fuera
+const PTS=[10,8,6,4,2];
+const COLORS=['#ffd93a','#ff3b4e','#3aa8ff','#ffffff','#13b85a'];
+const $=id=>document.getElementById(id);
+const wait=ms=>new Promise(r=>setTimeout(r,RM?Math.min(ms,30):ms));
+const el=(tag,cls)=>{const e=document.createElement(tag);if(cls)e.className=cls;return e};
+let S=null,R=null,busy=false,aim=null;
+
+/* ---------- niveles (deterministas: el nivel N es igual en cualquier dispositivo) ---------- */
+function mulberry32(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+// Posición de una diana en el instante t (s desde que empezó el nivel).
+function posAt(c,t){
+  if(!c.m)return{x:c.x,y:c.y};
+  const s=2*Math.PI*t/c.m.p+c.m.ph,a=c.m.a;
+  if(c.m.k==='v')return{x:c.x,y:c.y+a*Math.sin(s)};
+  if(c.m.k==='h')return{x:c.x+a*Math.sin(s),y:c.y};
+  return{x:c.x+a*.8*Math.cos(s),y:c.y+a*.8*Math.sin(s)};
+}
+// ¿Hay un tiro (velocidad ≤ 95 % del máximo, ángulo permitido) que pase por (px,py) con este viento?
+// Con aceleración constante la trayectoria es x0+v·t+½a·t²: para cada tiempo de vuelo se despeja la velocidad.
+// La curva es convexa en y, así que si empieza y acaba sobre el suelo no lo toca por el camino.
+function canHit(px,py,windA){
+  const ox=SH.x+60,oy=SH.y-6,dx=px-ox,dy=py-oy;
+  for(let t=.15;t<=4;t+=.02){
+    const vx=(dx-.5*windA*t*t)/t,vy=(dy-.5*G*t*t)/t;
+    if(vx<=0||Math.hypot(vx,vy)>VMAX*.95)continue;
+    const a=Math.atan2(vy,vx);if(a>=AMIN&&a<=AMAX)return true;
+  }
+  return false;
+}
+// Qué trae cada nivel: 1–3 una diana fija; 4+ dos; 5+ viento; 6+ dianas que suben y bajan;
+// 9+ tres; 10+ de lado a lado; 16+ a veces cuatro; 18+ en círculo. Cada vez más pequeñas y la guía más corta.
+function levelDef(n){
+  const r=mulberry32(n*7919+17),R2=(a,b)=>a+r()*(b-a);
+  const count=n<4?1:n<9?2:n<16?3:(n%3===0?4:3);
+  const wind=n<5||(n>6&&r()<.2)?0:Math.max(1,Math.round(Math.min(10,1+(n-5)*.45+R2(-1,1.5))))*(r()<.5?-1:1);
+  const windA=wind*WINDK;
+  const guide=n<=4?1.1:n<=10?.65:.38;
+  const pMove=n<6?0:Math.min(.85,.4+(n-6)*.05);
+  const kinds=['v'];if(n>=10)kinds.push('h');if(n>=18)kinds.push('c');
+  const targets=[];
+  for(let i=0;i<count;i++){
+    for(let k=0;k<80;k++){
+      const c={x:R2(560,1120),y:R2(200,460),r:Math.max(20,R2(40,50)-n*.9),m:null};
+      if(r()<pMove||(n===6&&i===0))c.m={k:kinds[Math.floor(r()*kinds.length)],a:R2(40,Math.min(130,55+n*3)),p:Math.max(1.8,R2(3.4,5)-n*.05),ph:r()*Math.PI*2};
+      const per=c.m?c.m.p:1,ok=[...Array(24)].every((_,j)=>{const p=posAt(c,per*j/24);return p.x>=540&&p.x<=1150&&p.y>=170&&p.y<=GROUND-c.r-40&&canHit(p.x,p.y,windA)});
+      if(!ok)continue;
+      let far=true;
+      for(const o of targets)for(let t=0;t<12&&far;t+=.1){const a=posAt(o,t),b=posAt(c,t);if(Math.hypot(a.x-b.x,a.y-b.y)<o.r+c.r+18)far=false}
+      if(!far)continue;
+      targets.push(c);break;
+    }
+  }
+  return{n,targets,wind,windA,guide,arrows:targets.length+Math.max(1,3-Math.floor(n/10))};
+}
+
+/* ---------- estado y guardado ---------- */
+// S se guarda: nivel, máximo desbloqueado, estrellas y la ronda en curso (dianas acertadas, flechas usadas, fallos).
+// R es la escena del nivel (posiciones, flecha en vuelo, flechas clavadas): no se guarda.
+function fresh(opts){return{lvl:1,max:1,stars:[],run:null,opts:opts||{guide:true,pet:true,sound:true}}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+const int=(x,min,max)=>Number.isInteger(x)&&x>=min&&x<=max;
+function check(d){
+  if(!d||typeof d!=='object'||!int(d.max,1,99999)||!int(d.lvl,1,d.max))return null;
+  const stars=Array.isArray(d.stars)&&d.stars.length<=d.max&&d.stars.every(s=>int(s,0,3))?d.stars.slice():[];
+  const r=d.run;let run=null;
+  if(r&&typeof r==='object'&&int(r.lvl,1,99999)&&Array.isArray(r.hit)&&r.hit.length<=6&&r.hit.every(h=>typeof h==='boolean')&&int(r.used,0,99)&&int(r.miss,0,99))run={lvl:r.lvl,hit:r.hit.slice(),used:r.used,miss:r.miss};
+  const o=d.opts&&typeof d.opts==='object'?d.opts:{};
+  return{lvl:d.lvl,max:d.max,stars,run,opts:{guide:o.guide!==false,pet:o.pet!==false,sound:o.sound!==false}};
+}
+function load(){try{const d=check(JSON.parse(localStorage.getItem(KEY)||'null'));if(d)return d}catch(e){}return fresh()}
+const left=()=>R.def.arrows-S.run.used;
+const alive=()=>R.tl.filter(t=>!t.done);
+
+function startLevel(n,restore){
+  const def=levelDef(n);
+  R={def,time:0,arrow:null,ground:[],trail:null,fl:[],ang:-.35,tl:def.targets.map((t,i)=>({...t,i,done:false,gone:false,hitT:0,fx:0,fy0:0,fy:0,fv:0,arrows:[]})),clouds:makeClouds(n)};
+  const r=S.run;
+  if(restore&&r&&r.lvl===n&&r.hit.length===R.tl.length&&r.used<def.arrows&&!r.hit.every(Boolean))r.hit.forEach((h,i)=>{if(h)R.tl[i].done=R.tl[i].gone=true});
+  else S.run={lvl:n,hit:R.tl.map(()=>false),used:0,miss:0};
+  S.lvl=n;busy=false;aim=null;disarm();
+  hud();save();
+}
+
+/* ---------- cabecera ---------- */
+function hud(){
+  const l=left(),d=alive().length;
+  $('sub').textContent=`Nivel ${S.lvl} · ${l} ${l===1?'flecha':'flechas'} · ${d} ${d===1?'diana':'dianas'}`;
+  $('petw').hidden=!S.opts.pet;
+  fit();
+}
+function fit(){
+  for(const[e,min]of[[$('title'),18],[$('sub'),10]]){
+    e.style.fontSize='';let s=parseFloat(getComputedStyle(e).fontSize);
+    while(e.scrollWidth>e.clientWidth&&s>min){s-=1;e.style.fontSize=s+'px'}
+  }
+  const pw=$('petw');pw.style.transform='';
+  if(!pw.hidden){const a=$('title').getBoundingClientRect(),b=pw.getBoundingClientRect();pw.style.transform=`translateY(${Math.round(a.top+a.height/2-(b.top+b.height/2))}px)`}
+}
+document.fonts?.ready.then(fit);
+
+/* ---------- geometría del arquero ---------- */
+const dirOf=a=>({x:Math.cos(a),y:Math.sin(a)});
+// Mano del arco, culatín (donde la cuerda empuja la flecha), puntas del arco y punta de la flecha según ángulo y tensión.
+function bow(a,pull){
+  const d=dirOf(a),n={x:-d.y,y:d.x},hand={x:SH.x+d.x*42,y:SH.y+d.y*42},back=8+pull*30;
+  const nock={x:hand.x-d.x*back,y:hand.y-d.y*back};
+  return{d,n,hand,nock,t1:{x:hand.x+n.x*36-d.x*8,y:hand.y+n.y*36-d.y*8},t2:{x:hand.x-n.x*36-d.x*8,y:hand.y-n.y*36-d.y*8},tip:{x:nock.x+d.x*ALEN,y:nock.y+d.y*ALEN}};
+}
+
+/* ---------- lienzo ---------- */
+const cv=$('cv'),cx=cv.getContext('2d');
+let CW=0,CH=0,DPR=1,SC=1,OX=0,OY=0;
+function resize(){
+  const b=cv.getBoundingClientRect();CW=b.width;CH=b.height;DPR=Math.min(2,devicePixelRatio||1);
+  cv.width=Math.round(CW*DPR);cv.height=Math.round(CH*DPR);
+  SC=Math.min(CW/W,CH/H);OX=(CW-W*SC)/2;OY=CH-H*SC; // centrado en horizontal, suelo abajo
+  $('rot').hidden=rotOk||!(innerHeight>innerWidth);
+  fit();
+}
+let rotOk=false;
+new ResizeObserver(resize).observe(cv);
+
+/* ---------- física (pasos fijos para no atravesar dianas) ---------- */
+function step(dt){
+  R.time+=dt;
+  for(const f of R.fl)f.t+=dt;R.fl=R.fl.filter(f=>f.t<1.2);
+  for(const t of R.tl)if(t.done&&!t.gone&&R.time-t.hitT>.5){t.fv+=G*.8*dt;t.fy+=t.fv*dt;if(t.fy0+t.fy>H+300)t.gone=true}
+  const A=R.arrow;if(!A)return;
+  const n=6,h=dt/n;
+  for(let i=0;i<n;i++){
+    const px=A.x,py=A.y;
+    A.vx+=R.def.windA*h;A.vy+=G*h;A.x+=A.vx*h;A.y+=A.vy*h;A.t+=h;
+    for(const t of R.tl){
+      if(t.done)continue;
+      const p=posAt(t,R.time),q=closest(px,py,A.x,A.y,p.x,p.y),d=Math.hypot(q.x-p.x,q.y-p.y);
+      A.near=Math.min(A.near,d-t.r);
+      if(d<=t.r){onHit(t,p,q);return}
+    }
+    if(A.y>=GROUND){A.y=GROUND+4;R.ground.push({x:A.x,y:A.y,a:Math.atan2(A.vy,A.vx)});if(R.ground.length>30)R.ground.shift();sndThud();onMiss(true);return}
+    if(A.x>W+250||A.x<-250||A.t>9){onMiss(false);return}
+  }
+  A.path.push([A.x,A.y]);
+}
+function closest(ax,ay,bx,by,px,py){
+  const vx=bx-ax,vy=by-ay,l=vx*vx+vy*vy,t=l?Math.max(0,Math.min(1,((px-ax)*vx+(py-ay)*vy)/l)):0;
+  return{x:ax+vx*t,y:ay+vy*t};
+}
+
+/* ---------- disparo y resultado ---------- */
+function shoot(a){
+  if(busy||!a||left()<=0)return;
+  const g=bow(a.ang,a.p);
+  S.run.used++;save();
+  R.arrow={x:g.tip.x,y:g.tip.y,vx:g.d.x*a.p*VMAX,vy:g.d.y*a.p*VMAX,t:0,path:[[g.tip.x,g.tip.y]],near:1e9,land:0};
+  R.ang=a.ang;busy=true;sndShoot(a.p);hud();
+}
+function onHit(t,p,q){
+  const A=R.arrow,d=Math.hypot(q.x-p.x,q.y-p.y),ring=Math.min(4,Math.floor(d/t.r*5));
+  t.done=true;t.hitT=R.time;t.fx=p.x;t.fy0=p.y;t.arrows.push({ox:q.x-p.x,oy:q.y-p.y,a:Math.atan2(A.vy,A.vx)});
+  S.run.hit[t.i]=true;R.trail=A.path;R.arrow=null;save();
+  R.fl.push({x:p.x,y:p.y-t.r-12,txt:ring===0?'¡Diana! +10':'+'+PTS[ring],col:RING[ring===4?3:ring],t:0});
+  sndHit(ring);hud();
+  if(alive().length===0){petSay('party',pick(PH.party),2400);end(win)}
+  else if(left()<=0){end(fail)}
+  else if(ring===0){petSay('party',pick(PH.bull),1600,RING[0])}
+  else if(left()===1&&alive().length===1)petSay('worried',pick(PH.last),1800);
+  else petSay('happy',pick(PH.hit),1500,RING[ring===4?3:ring]);
+}
+function onMiss(ground){
+  const A=R.arrow;S.run.miss++;R.trail=A.path;R.arrow=null;save();hud();
+  if(left()<=0){end(fail);return}
+  let near=null;for(const t of alive()){const p=posAt(t,R.time);if(!near||Math.abs(p.x-A.x)<Math.abs(near.x-A.x))near=p}
+  if(left()===1)petSay('worried',pick(PH.last),1800);
+  else if(A.near<30)petSay('worried',pick(PH.almost),1600);
+  else if(ground&&near&&A.x<near.x-40)petSay('think',pick(PH.short),1600);
+  else if(near&&A.x>near.x)petSay('think',pick(PH.long),1600);
+  else petSay('worried',pick(PH.miss),1500);
+  busy=false;
+}
+// Tras el último tiro se deja ver cómo cae la diana antes de la tarjeta; busy sigue activo hasta entonces.
+async function end(fn){busy=true;R.ending=true;await wait(900);fn()}
+
+/* ---------- victoria y derrota ---------- */
+let lastWon=0;
+function win(){
+  const n=S.lvl,m=S.run.miss,st=m===0?3:m===1?2:1;
+  while(S.stars.length<n)S.stars.push(0);
+  S.stars[n-1]=Math.max(S.stars[n-1],st);S.max=Math.max(S.max,n+1);S.lvl=n+1;lastWon=n;save(); // la ronda terminada se queda en S.run: al cargar, startLevel la descarta (otro nivel)
+  sndWin();
+  $('winT').textContent=`¡Nivel ${n} superado!`;
+  [...$('stars').children].forEach((s,i)=>s.classList.toggle('on',i<st));
+  $('stars').hidden=false;
+  $('winP').textContent=m===0?'Sin fallar ni una flecha.':m===1?'Con un fallo. Sin fallos son 3 estrellas.':`Con ${m} fallos. Sin fallos son 3 estrellas.`;
+  $('bNext').textContent='Siguiente nivel';$('bAgain').hidden=false;
+  $('win').hidden=false;
+  if(RM)return;
+  const x0=innerWidth/2,y0=innerHeight/2-60;
+  for(let i=0;i<28;i++){
+    const d=el('div','drop'),ang=Math.random()*Math.PI*2,dist=120+Math.random()*180;
+    d.style.left=x0+'px';d.style.top=y0+'px';d.style.background=COLORS[i%COLORS.length];
+    d.style.setProperty('--dx',Math.cos(ang)*dist+'px');d.style.setProperty('--dy',Math.sin(ang)*dist+80+'px');
+    document.body.append(d);setTimeout(()=>d.remove(),1200);
+  }
+}
+function fail(){
+  const d=alive().length;lastWon=0;save(); // sin flechas: al cargar, startLevel descarta la ronda
+  sndFail();petSay('worried',pick(PH.fail),2400);
+  $('winT').textContent='¡Sin flechas!';$('stars').hidden=true;
+  $('winP').textContent=d===1?'Quedaba una diana. ¡Otra vez!':`Quedaban ${d} dianas. ¡Otra vez!`;
+  $('bNext').textContent='Reintentar';$('bAgain').hidden=true;
+  $('win').hidden=false;
+}
+$('bNext').addEventListener('click',()=>{$('win').hidden=true;startLevel(S.lvl);intro()});
+$('bAgain').addEventListener('click',()=>{$('win').hidden=true;if(lastWon)startLevel(lastWon);intro()});
+// Lo que dice el gato al empezar un nivel: avisa de las novedades.
+function intro(){
+  const n=S.lvl,d=R.def;
+  const an=R.clouds.filter(c=>c.k!=='nube');
+  const m=n===1?'¡Tira hacia atrás y suelta!':n===4?'¡Ahora dos dianas!':n===5&&d.wind?'¡Ojo al viento!':n===6?'¡Esta se mueve!':n===10?'¡Ahora de lado a lado!':n===18?'¡Dan vueltas!':
+    an.length&&Math.random()<.4?CLOUDSAY[pick(an).k]:`Nivel ${n}. ${pick(['¡Vamos!','¡Tú puedes!','¡A por ellas!'])}`;
+  petSay('hello',m,2000);
+}
+
+/* ---------- apuntar: arrastrar hacia atrás y soltar ---------- */
+const maxDrag=()=>Math.max(110,Math.min(220,Math.min(CW,CH)*.42));
+function aimFrom(e){
+  const dx=aim.sx-e.clientX,dy=aim.sy-e.clientY,len=Math.hypot(dx,dy);
+  aim.p=Math.min(1,len/maxDrag());
+  if(len>6)aim.ang=Math.max(AMIN,Math.min(AMAX,Math.atan2(dy,dx)));
+  const tick=Math.floor(aim.p*5);if(tick>aim.tick){sndCreak(aim.p)}aim.tick=tick;
+}
+cv.addEventListener('pointerdown',e=>{
+  // Un toque principal nuevo significa que el anterior ya terminó, aunque se perdiera su pointerup: se empieza de nuevo.
+  if(aim&&!e.isPrimary)return;
+  aim=null;
+  if(busy||left()<=0||!$('win').hidden)return;
+  try{cv.setPointerCapture(e.pointerId)}catch(_){}
+  aim={id:e.pointerId,sx:e.clientX,sy:e.clientY,p:0,ang:R.ang,tick:0};
+});
+cv.addEventListener('pointermove',e=>{if(aim&&e.pointerId===aim.id)aimFrom(e)});
+addEventListener('pointerup',e=>{
+  if(!aim||e.pointerId!==aim.id)return;
+  aimFrom(e);const a=aim;aim=null;
+  if(a.p<.12){R.ang=a.ang;if(!toast.shown){toast.shown=1;toast('Arrastra más lejos para tensar el arco y suelta')}return}
+  shoot(a);
+});
+addEventListener('pointercancel',e=>{if(aim&&e.pointerId===aim.id)aim=null});
+cv.addEventListener('lostpointercapture',e=>{if(aim&&e.pointerId===aim.id)aim=null});
+addEventListener('blur',()=>{aim=null});
+document.addEventListener('visibilitychange',()=>{aim=null});
+
+/* ---------- dibujo ---------- */
+function W2(){return{x0:-OX/SC,x1:(CW-OX)/SC,y0:-OY/SC,y1:(CH-OY)/SC}}
+function draw(){
+  const c=cx,v=W2(),T=performance.now()/1000;
+  c.setTransform(DPR,0,0,DPR,0,0);c.clearRect(0,0,CW,CH);
+  c.setTransform(DPR*SC,0,0,DPR*SC,DPR*OX,DPR*OY);
+  // cielo, sol y nubes
+  let g=c.createLinearGradient(0,v.y0,0,GROUND);g.addColorStop(0,'#5fb4f2');g.addColorStop(1,'#d8f1ff');
+  c.fillStyle=g;c.fillRect(v.x0,v.y0,v.x1-v.x0,GROUND-v.y0);
+  c.fillStyle='rgba(255,246,190,.9)';c.beginPath();c.arc(v.x1-120,Math.max(v.y0+90,40),46,0,7);c.fill();
+  for(const cl of R.clouds){
+    const span=v.x1-v.x0+500,sp=RM?0:cl.sp*(1+Math.abs(R.def.wind)*.3)*Math.sign(R.def.wind||1);
+    const x=v.x0-250+(((cl.o+T*sp)%span)+span)%span;
+    drawCloud(c,cl.k,x,cl.y,cl.s,R.def.wind<0?-1:1);
+  }
+  // colinas
+  for(const[base,amp,f,col]of[[440,30,.005,'#b8e29a'],[480,22,.009,'#94cf6e']]){
+    c.fillStyle=col;c.beginPath();c.moveTo(v.x0,GROUND);
+    for(let x=v.x0;x<=v.x1+20;x+=20)c.lineTo(x,base+amp*Math.sin(x*f+base)+amp*.5*Math.sin(x*f*2.3));
+    c.lineTo(v.x1,GROUND);c.fill();
+  }
+  // suelo
+  c.fillStyle='#6cc04a';c.fillRect(v.x0,GROUND,v.x1-v.x0,v.y1-GROUND);
+  c.fillStyle='#57a83a';c.fillRect(v.x0,GROUND,v.x1-v.x0,6);
+  c.fillStyle='#4e9a34';c.fillRect(v.x0,GROUND+40,v.x1-v.x0,v.y1-GROUND-40);
+  drawWind(c,T);
+  // torre de madera
+  c.fillStyle='#8a5a35';c.fillRect(TOWER.x0,TOWER.y,TOWER.x1-TOWER.x0,GROUND-TOWER.y);
+  c.strokeStyle='#6b4226';c.lineWidth=3;
+  for(let y=TOWER.y+24;y<GROUND;y+=24){c.beginPath();c.moveTo(TOWER.x0,y);c.lineTo(TOWER.x1,y);c.stroke()}
+  c.fillStyle='#a26d43';c.fillRect(TOWER.x0-8,TOWER.y-6,TOWER.x1-TOWER.x0+16,12);
+  // carcaj: flechas que quedan
+  const q=Math.min(12,left()-(!R.arrow&&!busy&&left()>0?1:0));
+  for(let i=0;i<q;i++)drawArrow(c,30+i*11,GROUND+6,-Math.PI/2+.08,44,false);
+  if(q>0){c.fillStyle='#8a5a35';c.fillRect(20,GROUND+22,q*11+16,36);c.fillStyle='#6b4226';c.fillRect(20,GROUND+30,q*11+16,5)}
+  // flechas clavadas en el suelo
+  for(const a of R.ground)drawArrow(c,a.x,a.y,a.a,ALEN,true);
+  // dianas
+  for(const t of R.tl){
+    if(t.gone)continue;
+    const p=t.done?{x:t.fx,y:t.fy0+t.fy}:posAt(t,R.time);
+    if(!t.m&&!t.done){c.fillStyle='#8a5a35';c.fillRect(t.x-4,t.y,8,GROUND-t.y);c.fillRect(t.x-18,GROUND-6,36,6)}
+    if(t.m&&!t.done){c.strokeStyle='rgba(60,50,40,.7)';c.lineWidth=2;c.beginPath();c.moveTo(p.x,v.y0);c.lineTo(p.x,p.y-t.r);c.stroke()}
+    c.globalAlpha=t.done?Math.max(0,1-(R.time-t.hitT-.5)*.8):1;
+    c.fillStyle='rgba(0,0,0,.18)';c.beginPath();c.arc(p.x+4,p.y+5,t.r+3,0,7);c.fill();
+    c.fillStyle='#7a4c2c';c.beginPath();c.arc(p.x,p.y,t.r+3,0,7);c.fill();
+    for(let k=4;k>=0;k--){c.fillStyle=RING[k];c.beginPath();c.arc(p.x,p.y,t.r*(k+1)/5,0,7);c.fill()}
+    for(const a of t.arrows)drawArrow(c,p.x+a.ox,p.y+a.oy,a.a,ALEN,true);
+    c.globalAlpha=1;
+  }
+  // rastro del último tiro
+  if(R.trail){c.fillStyle='rgba(255,255,255,.45)';for(let i=0;i<R.trail.length;i+=3){c.beginPath();c.arc(R.trail[i][0],R.trail[i][1],2.2,0,7);c.fill()}}
+  // guía de trayectoria (solo gravedad: el viento lo calcula el jugador)
+  if(aim&&aim.p>=.12&&S.opts.guide){
+    const b=bow(aim.ang,aim.p);let x=b.tip.x,y=b.tip.y,vx=b.d.x*aim.p*VMAX,vy=b.d.y*aim.p*VMAX;const dt=1/40,n=Math.round(R.def.guide/dt);
+    for(let i=1;i<=n;i++){vy+=G*dt;x+=vx*dt;y+=vy*dt;if(y>GROUND)break;if(i%2)continue;c.fillStyle=`rgba(255,255,255,${.95*(1-i/n)})`;c.beginPath();c.arc(x,y,4,0,7);c.fill()}
+  }
+  drawArcher(c);
+  // flecha en vuelo y aviso si sale por arriba
+  const A=R.arrow;
+  if(A){drawArrow(c,A.x,A.y,Math.atan2(A.vy,A.vx),ALEN,false);if(A.y<v.y0+4){c.fillStyle='#fff';c.beginPath();c.moveTo(A.x,v.y0+6);c.lineTo(A.x-9,v.y0+22);c.lineTo(A.x+9,v.y0+22);c.fill()}}
+  // textos de puntos
+  c.textAlign='center';c.font='800 26px system-ui,sans-serif';
+  for(const f of R.fl){c.globalAlpha=Math.max(0,1-f.t/1.2);c.lineWidth=5;c.strokeStyle='rgba(20,30,60,.6)';c.strokeText(f.txt,f.x,f.y-f.t*50);c.fillStyle=f.col;c.fillText(f.txt,f.x,f.y-f.t*50)}
+  c.globalAlpha=1;
+  // ángulo y fuerza mientras apunta
+  if(aim&&aim.p>0){c.font='800 20px system-ui,sans-serif';const s=`${Math.round(-aim.ang*180/Math.PI)}° · ${Math.round(aim.p*100)}%`;c.lineWidth=4;c.strokeStyle='rgba(20,30,60,.55)';c.strokeText(s,SH.x,SH.y-60);c.fillStyle='#fff';c.fillText(s,SH.x,SH.y-60)}
+  // ayuda del nivel 1: una mano que arrastra hacia atrás
+  if(S.lvl===1&&S.run.used===0&&!aim&&!RM){
+    const k=(T%2)/2,e=Math.min(1,k*1.6),hx=360-e*110,hy=300+e*70;
+    c.globalAlpha=k>.8?(1-k)*5:1;c.strokeStyle='rgba(255,255,255,.8)';c.lineWidth=3;c.setLineDash([6,6]);c.beginPath();c.moveTo(360,300);c.lineTo(hx,hy);c.stroke();c.setLineDash([]);
+    c.fillStyle='rgba(255,255,255,.9)';c.beginPath();c.arc(hx,hy,16,0,7);c.fill();c.globalAlpha=1;
+    c.font='700 22px system-ui,sans-serif';c.lineWidth=4;c.strokeStyle='rgba(20,30,60,.5)';c.strokeText('Arrastra hacia atrás y suelta',370,250);c.fillStyle='#fff';c.fillText('Arrastra hacia atrás y suelta',370,250);
+  }
+}
+// Nubes: unas normales y otras con forma de animal. Cada nivel tiene su mezcla fija (RNG propio, no toca el de los niveles).
+const ANIMALS=['cerdo','gato','conejo','oveja','pez','pajaro','elefante','buho'];
+const CLOUDSAY={cerdo:'¡Mira, una nube cerdito!',gato:'¡Esa nube es un gato como yo!',conejo:'¡Una nube conejo!',oveja:'¡Una nube oveja! Beee',pez:'¡Un pez en el cielo!',pajaro:'Esa nube es un pájaro… ¡o un pájaro de verdad!',elefante:'¡Un elefante volador!',buho:'Esa nube búho está de mal humor…'};
+function makeClouds(n){
+  const r=mulberry32(n*131+5),out=[];
+  for(let i=0;i<6;i++)out.push({k:i<2||r()<.45?ANIMALS[Math.floor(r()*ANIMALS.length)]:'nube',y:45+i*28+r()*20,s:.7+r()*.35,o:i*330+r()*200,sp:6+r()*12});
+  return out;
+}
+// Dibuja la nube centrada en (x,y), mirando a la derecha (dir=1) o a la izquierda (-1). Silueta blanca y detalles azulados.
+function drawCloud(c,k,x,y,s,dir){
+  const D='#a9cdee',e=(x,y,rx,ry,r=0)=>{c.beginPath();c.ellipse(x,y,rx,ry,r,0,7);c.fill()},
+    tri=(...p)=>{c.beginPath();c.moveTo(p[0],p[1]);for(let i=2;i<p.length;i+=2)c.lineTo(p[i],p[i+1]);c.fill()},
+    dot=(x,y,r)=>{c.fillStyle=D;e(x,y,r,r);c.fillStyle='#f7fbff'};
+  c.save();c.translate(x,y);c.scale(s*dir,s);c.fillStyle='#f7fbff';c.strokeStyle='#f7fbff';c.lineCap='round';c.lineJoin='round';
+  if(k==='nube'){e(-30,4,26,20);e(0,-8,32,28);e(30,4,24,19);c.fillRect(-30,4,60,20)}
+  else if(k==='cerdo'){
+    c.lineWidth=6;c.beginPath();c.moveTo(-48,-6);c.bezierCurveTo(-70,-22,-76,6,-60,0);c.stroke();
+    for(const lx of[-30,-10,18,36])e(lx,30,9,10);
+    e(0,0,52,32);tri(34,-26,42,-46,52,-28);tri(50,-28,62,-44,66,-22);e(48,-8,26,24);e(72,-4,11,10);
+    dot(48,-14,3.2);dot(69,-5,2.2);dot(76,-5,2.2);
+  }else if(k==='gato'){
+    c.lineWidth=12;c.beginPath();c.moveTo(-38,2);c.bezierCurveTo(-70,0,-72,-36,-54,-46);c.stroke();
+    e(-22,28,11,8);e(24,28,11,8);e(0,6,44,25);
+    tri(28,-28,32,-52,46,-34);tri(46,-35,60,-52,66,-26);e(46,-16,24,21);
+    dot(39,-19,2.8);dot(55,-19,2.8);dot(47,-10,2);
+    c.strokeStyle=D;c.lineWidth=1.6;c.beginPath();c.moveTo(54,-9);c.lineTo(74,-13);c.moveTo(54,-7);c.lineTo(74,-4);c.moveTo(40,-9);c.lineTo(22,-13);c.moveTo(40,-7);c.lineTo(22,-4);c.stroke();
+  }else if(k==='conejo'){
+    e(0,8,40,30);e(-40,2,12,12);e(18,34,18,7);
+    e(28,-50,8,22,-.25);e(46,-50,8,22,.3);e(38,-16,21,19);
+    dot(44,-18,2.8);dot(57,-12,2.2);
+  }else if(k==='oveja'){
+    c.lineWidth=6;for(const lx of[-24,-6,14,30]){c.beginPath();c.moveTo(lx,16);c.lineTo(lx,42);c.stroke()}
+    for(const[px,py,r]of[[-38,0,20],[-18,-16,22],[8,-18,23],[32,-6,20],[-22,14,20],[6,14,22],[28,10,18]])e(px,py,r,r);
+    e(52,-8,13,17);e(44,-20,10,4,-.5);dot(55,-12,2.6);
+  }else if(k==='pez'){
+    tri(-40,0,-74,-28,-66,0,-74,28);tri(-8,-20,8,-42,22,-20);tri(-4,20,8,34,16,20);e(0,0,48,26);
+    dot(28,-6,4);c.strokeStyle=D;c.lineWidth=2;c.beginPath();c.arc(48,6,6,Math.PI*.6,Math.PI*1.1);c.stroke();c.beginPath();c.arc(14,0,18,-.9,.9);c.stroke();
+  }else if(k==='pajaro'){
+    tri(-28,-4,-56,-16,-52,8);e(0,0,34,18);e(32,-12,15,14);tri(44,-16,62,-10,44,-4);
+    tri(-12,-6,12,-6,-18,-44);dot(36,-15,2.6);
+  }else if(k==='buho'){ // búho cascarrabias, de frente: penachos, ojos grandes con el ceño fruncido
+    c.scale(1.3,1.3);
+    e(-30,10,10,22,.25);e(30,10,10,22,-.25);tri(-28,-22,-34,-56,-10,-32);tri(28,-22,34,-56,10,-32);e(0,2,34,38);e(-10,40,6,4);e(10,40,6,4);
+    c.strokeStyle=D;c.lineWidth=2.4;c.beginPath();c.arc(-13,-10,11,0,7);c.moveTo(24,-10);c.arc(13,-10,11,0,7);c.stroke();
+    dot(-11,-8,4);dot(11,-8,4);
+    c.strokeStyle=D;c.lineWidth=3.2;c.beginPath();c.moveTo(-26,-26);c.lineTo(-4,-17);c.moveTo(26,-26);c.lineTo(4,-17);c.stroke();
+    c.fillStyle=D;tri(-5,2,5,2,0,11);c.fillStyle='#f7fbff';
+    c.lineWidth=1.8;c.beginPath();for(const[fx,fy]of[[-10,18],[0,24],[10,18],[-5,30],[5,30]]){c.moveTo(fx-4,fy);c.quadraticCurveTo(fx,fy+4,fx+4,fy)}c.stroke();
+  }else{ // elefante
+    c.lineWidth=13;c.beginPath();c.moveTo(66,-6);c.bezierCurveTo(84,8,76,30,84,38);c.stroke();
+    for(const lx of[-32,-12,16,34])c.fillRect(lx-8,18,16,22);
+    e(-50,-2,6,14,.6);e(0,0,50,32);e(48,-12,26,24);
+    c.strokeStyle=D;c.lineWidth=2.4;e(34,-8,15,19);c.beginPath();c.ellipse(34,-8,15,19,0,-1.2,2.4);c.stroke();
+    dot(56,-18,3);
+  }
+  c.restore();
+}
+// Flecha con la punta en (x,y); clavada, la punta queda dentro.
+function drawArrow(c,x,y,a,len,stuck,alpha=1){
+  const d=dirOf(a),tx=x-d.x*len,ty=y-d.y*len,sx=stuck?x-d.x*8:x;const sy=stuck?y-d.y*8:y;
+  c.globalAlpha*=alpha;
+  c.strokeStyle='#c99a5b';c.lineWidth=3.2;c.lineCap='round';c.beginPath();c.moveTo(tx,ty);c.lineTo(sx,sy);c.stroke();
+  if(!stuck){c.fillStyle='#6f7a8c';c.beginPath();c.moveTo(x+d.x*2,y+d.y*2);c.lineTo(x-d.x*12-d.y*5,y-d.y*12+d.x*5);c.lineTo(x-d.x*12+d.y*5,y-d.y*12-d.x*5);c.fill()}
+  c.fillStyle='#ff3b4e';
+  for(const s of[1,-1]){c.beginPath();c.moveTo(tx+d.x*14,ty+d.y*14);c.lineTo(tx+d.x*2-d.y*6*s,ty+d.y*2+d.x*6*s);c.lineTo(tx-d.x*3-d.y*6*s,ty-d.y*3+d.x*6*s);c.lineTo(tx,ty);c.fill()}
+  if(alpha!==1)c.globalAlpha/=alpha;
+}
+function drawArcher(c){
+  const a=aim?aim.ang:R.ang,pull=aim?aim.p:0,b=bow(a,pull),ink='#263048';
+  c.lineCap='round';c.lineJoin='round';c.strokeStyle=ink;c.lineWidth=8;
+  c.beginPath();c.moveTo(SH.x-14,TOWER.y-6);c.lineTo(SH.x,396);c.lineTo(SH.x+16,TOWER.y-6);c.stroke(); // piernas
+  c.beginPath();c.moveTo(SH.x,396);c.lineTo(SH.x,SH.y-6);c.stroke(); // cuerpo
+  c.fillStyle=ink;c.beginPath();c.arc(SH.x+2,SH.y-26,14,0,7);c.fill(); // cabeza
+  c.fillStyle='#ff3b4e';c.fillRect(SH.x-12,SH.y-34,28,6); // cinta
+  c.beginPath();c.moveTo(SH.x-12,SH.y-31);c.lineTo(SH.x-26,SH.y-24+Math.sin(performance.now()/300)*3);c.lineTo(SH.x-12,SH.y-27);c.fill();
+  c.strokeStyle=ink;c.lineWidth=7;c.beginPath();c.moveTo(SH.x,SH.y);c.lineTo(b.hand.x,b.hand.y);c.stroke(); // brazo del arco
+  c.beginPath();c.moveTo(SH.x,SH.y);c.lineTo((SH.x+b.nock.x)/2-b.n.x*10,(SH.y+b.nock.y)/2-b.n.y*10);c.lineTo(b.nock.x,b.nock.y);c.stroke(); // brazo que tensa
+  c.strokeStyle='rgba(255,255,255,.9)';c.lineWidth=1.6;c.beginPath();c.moveTo(b.t1.x,b.t1.y);c.lineTo(b.nock.x,b.nock.y);c.lineTo(b.t2.x,b.t2.y);c.stroke(); // cuerda
+  c.strokeStyle='#ff9f1a';c.lineWidth=6;c.beginPath();c.moveTo(b.t1.x,b.t1.y);c.quadraticCurveTo(b.hand.x+b.d.x*26,b.hand.y+b.d.y*26,b.t2.x,b.t2.y);c.stroke(); // arco
+  if(!R.arrow&&left()>0&&!busy)drawArrow(c,b.tip.x,b.tip.y,a,ALEN,false);
+}
+// Banderola del viento junto al arquero y texto con la fuerza.
+function drawWind(c,T){
+  const w=R.def.wind,x=360,top=GROUND-120;
+  c.fillStyle='#e9e9ee';c.fillRect(x-2,top,4,120);
+  const len=w?18+Math.abs(w)*6:0,s=Math.sign(w),fl=RM?0:Math.sin(T*(4+Math.abs(w)))*4;
+  if(w){c.fillStyle='#ff6a3d';c.beginPath();c.moveTo(x,top);c.quadraticCurveTo(x+s*len*.5,top+6+fl,x+s*len,top+10+fl*1.5);c.lineTo(x,top+26);c.fill()}
+  else{c.fillStyle='#ff6a3d';c.beginPath();c.moveTo(x,top);c.lineTo(x+6,top+26);c.lineTo(x,top+26);c.fill()}
+  c.font='800 20px system-ui,sans-serif';c.textAlign='center';
+  const t=w?`Viento ${w>0?'→':'←'} ${Math.abs(w)}`:'Sin viento';
+  c.lineWidth=4;c.strokeStyle='rgba(20,30,60,.5)';c.strokeText(t,x,GROUND+30);c.fillStyle='#fff';c.fillText(t,x,GROUND+30);
+}
+let lastT=0;
+function frame(ts){
+  requestAnimationFrame(frame);
+  const dt=Math.min(.05,(ts-lastT)/1000||0);lastT=ts;
+  if(!R)return;
+  // Red de seguridad: busy sin flecha en vuelo ni final pendiente no debería pasar; si pasa, se libera.
+  if(busy&&!R.arrow&&!R.ending)busy=false;
+  try{step(dt);draw()}catch(err){if(!frame.err){frame.err=1;toast('Error: '+(err&&err.message||err))}}
+}
+
+/* ---------- botones ---------- */
+function toast(msg){const t=$('toast');t.textContent=msg;t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('on'),2600)}
+let armT=0;
+function disarm(){clearTimeout(armT);armT=0;$('bRestart').classList.remove('arm')}
+$('bRestart').addEventListener('click',()=>{
+  if(busy)return;
+  if(S.run.used>0&&!armT){$('bRestart').classList.add('arm');toast('Toca otra vez para reiniciar el nivel');petSay('worried','',3000);armT=setTimeout(disarm,3000);return}
+  const had=S.run.used>0;disarm();$('toast').classList.remove('on');startLevel(S.lvl);
+  if(had)petSay('hello','¡De nuevo!');
+});
+addEventListener('pointerdown',e=>{if(armT&&!e.target.closest('#bRestart'))disarm()},true);
+$('bLevels').addEventListener('click',()=>{
+  if(busy)return;
+  const g=$('grid');
+  g.replaceChildren(...Array.from({length:S.max},(_,i)=>{
+    const n=i+1,b=el('button','lv'+(n===S.lvl?' cur':'')),s=el('small'),st=S.stars[i]||0;
+    b.append(String(n),s);s.textContent=n<S.max||st?'★'.repeat(st)+'☆'.repeat(3-st):'nuevo';b.setAttribute('aria-label',`Nivel ${n}, ${st} estrellas`);
+    b.addEventListener('click',()=>{$('levels').hidden=true;startLevel(n);intro()});return b;
+  }));
+  $('levels').hidden=false;
+  g.querySelector('.cur')?.scrollIntoView({block:'center'});
+});
+$('bCloseL').addEventListener('click',()=>{$('levels').hidden=true});
+$('levels').addEventListener('click',e=>{if(e.target.id==='levels')$('levels').hidden=true});
+$('bRot').addEventListener('click',()=>{rotOk=true;$('rot').hidden=true});
+
+/* ---------- ajustes ---------- */
+$('bSet').addEventListener('click',()=>{if(busy)return;$('oGuide').checked=S.opts.guide;$('oPet').checked=S.opts.pet;$('oSound').checked=S.opts.sound;$('bReset').textContent='Empezar de cero';$('bReset').classList.remove('warn');$('set').hidden=false});
+$('bClose').addEventListener('click',()=>{$('set').hidden=true});
+$('set').addEventListener('click',e=>{if(e.target.id==='set')$('set').hidden=true});
+$('oGuide').addEventListener('change',e=>{S.opts.guide=e.target.checked;save()});
+$('oPet').addEventListener('change',e=>{S.opts.pet=e.target.checked;$('pet').dataset.f='idle';$('say').classList.remove('on');hud();save()});
+$('oSound').addEventListener('change',e=>{S.opts.sound=e.target.checked;save();if(S.opts.sound){audio(true);sndHit(1)}});
+$('bReset').addEventListener('click',e=>{if(busy)return;const b=e.currentTarget;if(!b.classList.contains('warn')){b.classList.add('warn');b.textContent='¿Seguro? Toca otra vez';return}$('set').hidden=true;S=fresh(S.opts);startLevel(1);petSay('hello','¡Vamos allá!')});
+addEventListener('keydown',e=>{if(e.key==='Escape'){$('set').hidden=true;$('levels').hidden=true}});
+
+/* ---------- mascota ---------- */
+const PH={hit:['¡Bien!','¡Dentro!','¡Buen tiro!','¡Eso es!'],bull:['¡En el centro!','¡Diana!','¡Ojo de halcón!','¡Miau-ravilloso!'],party:['¡Lo has conseguido!','¡Campeón!','¡Todas abajo!'],
+  miss:['¡Uy!','Ajusta un poco','Respira y otra vez'],almost:['¡Por un pelo!','¡Casi casi!','¡Rozando!'],short:['Te has quedado corto','Un poco más de fuerza'],long:['Te has pasado','Un poco menos de fuerza'],
+  last:['¡Última flecha!','Respira… la última'],fail:['¡Oh, no!','Otra vez será','¡Casi lo tenías!'],
+  pat:['¡Miau!','¡Prrr!','¡Miau, miau!'],angry:['¡Fffff! ¡Déjame!','¡Ya vale! ¡Fffff!','¡Grrr! ¡Basta ya!']};
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+let petT=0,sayT=0,napT=0;
+function petSay(face,msg,ms=1800,color){
+  if(!S.opts.pet)return;
+  const p=$('pet'),b=$('say');
+  p.dataset.f=face;p.classList.remove('hop');
+  if(face==='happy'||face==='party'){void p.offsetWidth;p.classList.add('hop')}
+  clearTimeout(petT);petT=setTimeout(()=>{p.dataset.f='idle';p.classList.remove('hop')},ms);
+  clearTimeout(sayT);
+  if(msg){b.textContent=msg;if(color)b.style.setProperty('--say',color);else b.style.removeProperty('--say');b.classList.add('on');sayT=setTimeout(()=>b.classList.remove('on'),ms*2)}
+  else b.classList.remove('on');
+  nap();
+}
+function nap(){clearTimeout(napT);napT=setTimeout(()=>{if(S.opts.pet&&$('pet').dataset.f==='idle')$('pet').dataset.f='sleep'},40000)}
+addEventListener('pointerdown',e=>{if($('pet').dataset.f==='sleep'&&!e.target.closest('#pet'))petSay('hello','¡Ay! Me había dormido');else nap()},true);
+let pats=[],angryT=0;
+$('pet').addEventListener('click',()=>{
+  const n=performance.now();if(n<angryT)return;
+  pats=pats.filter(t=>n-t<1500);pats.push(n);
+  if(pats.length>=4&&S.opts.pet){
+    pats=[];angryT=n+3500;const m=pick(PH.angry);petSay('angry',m,3500);sndHiss();
+    setTimeout(()=>{const b=$('say');if(b.textContent===m)b.classList.remove('on')},3500);return;
+  }
+  petSay('happy',pick(PH.pat),1400);sndMeow();
+});
+
+/* ---------- sonido ---------- */
+// Todo sintetizado con Web Audio; el contexto se crea en el primer pointerdown.
+let AC=null,OUT=null,NOISE=null;
+function audio(make){
+  if(!S.opts.sound)return null;
+  if(!AC){
+    if(!make)return null;
+    const C=window.AudioContext||window.webkitAudioContext;if(!C)return null;
+    AC=new C();OUT=AC.createGain();OUT.gain.value=.9;OUT.connect(AC.destination);
+    NOISE=AC.createBuffer(1,AC.sampleRate,AC.sampleRate);const x=NOISE.getChannelData(0);for(let i=0;i<x.length;i++)x[i]=Math.random()*2-1;
+  }
+  if(AC.state==='suspended')AC.resume();
+  return AC;
+}
+addEventListener('pointerdown',()=>audio(true),true);
+function tone(f,{f2,t=0,d=.12,type='sine',v=.25}={}){
+  const a=audio();if(!a)return;
+  const o=a.createOscillator(),g=a.createGain(),t0=a.currentTime+t;
+  o.type=type;o.frequency.setValueAtTime(f,t0);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t0+d);
+  g.gain.setValueAtTime(0,t0);g.gain.linearRampToValueAtTime(v,t0+.006);g.gain.exponentialRampToValueAtTime(.0008,t0+d);
+  o.connect(g);g.connect(OUT);o.start(t0);o.stop(t0+d+.03);
+}
+// Ruido filtrado (silbido, golpe): paso banda en f que puede ir hacia f2.
+function hiss(d,{f=1000,f2,q=1,v=.1,t=0}={}){
+  const a=audio();if(!a)return;
+  const s=a.createBufferSource(),bp=a.createBiquadFilter(),g=a.createGain(),t0=a.currentTime+t;
+  s.buffer=NOISE;bp.type='bandpass';bp.Q.value=q;bp.frequency.setValueAtTime(f,t0);if(f2)bp.frequency.exponentialRampToValueAtTime(f2,t0+d);
+  g.gain.setValueAtTime(0,t0);g.gain.linearRampToValueAtTime(v,t0+.01);g.gain.exponentialRampToValueAtTime(.001,t0+d);
+  s.connect(bp);bp.connect(g);g.connect(OUT);s.start(t0);s.stop(t0+d+.02);
+}
+// Crujido al tensar: un clic más agudo cuanto más tensa está la cuerda.
+function sndCreak(p){tone(160+p*260,{d:.04,type:'square',v:.035})}
+// Soltar: chasquido de la cuerda (más agudo con más fuerza) y silbido de la flecha.
+function sndShoot(p){const f=170+p*130;tone(f,{f2:f*.55,d:.28,type:'triangle',v:.28});hiss(.4,{f:2200,f2:700,q:1.4,v:.05+p*.07,t:.02})}
+// Impacto en la diana: golpe seco; en el centro, además, una campanita.
+function sndHit(ring){tone(230,{f2:80,d:.14,v:.45});hiss(.08,{f:600,q:.8,v:.25});if(ring===0){tone(1568,{t:.08,d:.6,type:'triangle',v:.14});tone(2349,{t:.08,d:.5,type:'triangle',v:.07})}else if(ring<=2)tone(1046,{t:.06,d:.3,type:'triangle',v:.07})}
+// La flecha se clava en la hierba.
+function sndThud(){tone(130,{f2:70,d:.12,v:.22});hiss(.1,{f:400,q:.7,v:.12})}
+function sndWin(){[523,659,784,1047,1319].forEach((f,i)=>tone(f,{t:i*.09,d:.45,type:'triangle',v:.16}))}
+function sndFail(){[392,330,262].forEach((f,i)=>tone(f,{t:i*.16,d:.4,type:'triangle',v:.15}))}
+function sndMeow(){
+  const a=audio();if(!a)return;
+  const t0=a.currentTime,d=.5,o=a.createOscillator(),bp=a.createBiquadFilter(),g=a.createGain();
+  o.type='sawtooth';o.frequency.setValueAtTime(520,t0);o.frequency.linearRampToValueAtTime(820,t0+.13);o.frequency.linearRampToValueAtTime(560,t0+d);
+  bp.type='bandpass';bp.Q.value=5;bp.frequency.setValueAtTime(1700,t0);bp.frequency.linearRampToValueAtTime(2300,t0+.12);bp.frequency.linearRampToValueAtTime(900,t0+d);
+  g.gain.setValueAtTime(0,t0);g.gain.linearRampToValueAtTime(.5,t0+.05);g.gain.setValueAtTime(.5,t0+.3);g.gain.exponentialRampToValueAtTime(.001,t0+d);
+  o.connect(bp);bp.connect(g);g.connect(OUT);o.start(t0);o.stop(t0+d+.03);
+}
+function sndHiss(){
+  const a=audio();if(!a)return;
+  const t0=a.currentTime,d=.75,n=a.sampleRate*d|0,buf=a.createBuffer(1,n,a.sampleRate),x=buf.getChannelData(0);
+  for(let i=0;i<n;i++)x[i]=Math.random()*2-1;
+  const s=a.createBufferSource(),bp=a.createBiquadFilter(),g=a.createGain();
+  s.buffer=buf;bp.type='bandpass';bp.Q.value=.9;bp.frequency.setValueAtTime(3200,t0);bp.frequency.linearRampToValueAtTime(4800,t0+.12);bp.frequency.linearRampToValueAtTime(3600,t0+d);
+  g.gain.setValueAtTime(0,t0);g.gain.linearRampToValueAtTime(.55,t0+.02);g.gain.exponentialRampToValueAtTime(.3,t0+.25);g.gain.setValueAtTime(.3,t0+.45);g.gain.exponentialRampToValueAtTime(.001,t0+d);
+  s.connect(bp);bp.connect(g);g.connect(OUT);s.start(t0);s.stop(t0+d+.02);
+  const o=a.createOscillator(),lp=a.createBiquadFilter(),h=a.createGain();
+  o.type='sawtooth';o.frequency.setValueAtTime(95,t0);o.frequency.linearRampToValueAtTime(80,t0+d);lp.type='lowpass';lp.frequency.value=500;
+  h.gain.setValueAtTime(0,t0);h.gain.linearRampToValueAtTime(.12,t0+.05);h.gain.exponentialRampToValueAtTime(.001,t0+d);
+  o.connect(lp);lp.connect(h);h.connect(OUT);o.start(t0);o.stop(t0+d+.03);
+}
+
+/* ---------- arranque ---------- */
+S=load();startLevel(S.lvl,true);resize();
+setTimeout(()=>{if(S.run.used===0)intro();else petSay('hello','¡Seguimos!',2000)},500);
+requestAnimationFrame(frame);
+
+/* ---------- service worker (solo en https) ---------- */
+if('serviceWorker' in navigator&&location.protocol==='https:'){
+  addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+}
+}
+</script>
+</body>
+</html>

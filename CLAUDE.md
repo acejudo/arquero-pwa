@@ -1,0 +1,98 @@
+# Arquero: contexto del proyecto
+
+Juego de tiro con arco en horizontal: se arrastra hacia atrás para tensar el arco, se suelta para disparar y hay que acertar todas las dianas con las flechas del nivel. Proyecto personal **sin anuncios, sin dependencias y sin paso de compilación**. Se publica en GitHub Pages y se instala como PWA.
+
+## Principios (no romperlos)
+
+- **Simple**: HTML + CSS + JS plano en un único `index.html`. Sin frameworks, sin npm, sin bundler.
+- **Táctil primero, en horizontal** (a diferencia de los otros juegos, que son verticales). En vertical sale el aviso "Gira el móvil" con la opción "Jugar así". Áreas táctiles de 44 px; el `<canvas>` lleva `touch-action:none` para que arrastrar no desplace la página.
+- **Funciona solo**: `index.html` funciona aunque se abra sin el resto de archivos.
+- **Sin anuncios, analítica ni peticiones a terceros.** Sin fuente alojada: usa la del sistema.
+- Textos de la interfaz en **español**.
+- **Niveles deterministas** (`mulberry32` con semilla por nivel): el nivel N es igual en cualquier dispositivo. Las frases del gato usan `Math.random`, nunca el RNG de los niveles.
+- Ayudas: guía de trayectoria, mascota y sonido, las tres activadas por defecto.
+
+## Reglas del juego
+
+- **Apuntar**: el dedo puede empezar en cualquier punto del lienzo. Vector de arrastre = inicio − actual; su dirección es el ángulo (entre −80° y +60°; negativo = hacia arriba) y su largo, dividido por `maxDrag()` (110–220 px CSS según pantalla), la fuerza 0–1. Con menos del 12 % no dispara.
+- **Física**: mundo lógico de 1200×600, suelo en y=525. Gravedad `G=900`, velocidad máxima `VMAX=1250`, viento = `wind × WINDK(22)` de aceleración horizontal. Seis subpasos por fotograma; colisión por segmento contra círculo (no atraviesa dianas).
+- **La guía de puntos solo tiene en cuenta la gravedad**, no el viento: calcularlo es parte del juego. Su largo (en segundos de vuelo) baja con el nivel: 1,1 s (1–4), 0,65 s (5–10), 0,38 s (11+).
+- **Dianas**: anillos de 10/8/6/4/2 puntos (oro, rojo, azul, negro, blanco). Un acierto la tumba; los puntos son solo decorativos.
+- **Flechas**: dianas + 3 hasta el nivel 9, + 2 del 10 al 19, + 1 a partir del 20.
+- **Estrellas**: 3 sin fallos, 2 con uno, 1 con más. Sin flechas y con dianas en pie: "¡Sin flechas!" y se repite.
+- **Progresión** (`levelDef`): 1–3 una diana fija; 4+ dos; 5+ viento (5 y 6 siempre; desde el 7, 20 % de niveles sin viento); 6+ dianas que suben y bajan; 9+ tres; 10+ de lado a lado; 16+ cuatro en los múltiplos de 3; 18+ en círculo. El radio baja de ~45 a 20 y el viento sube hasta 10.
+- **Validación**: cada diana se comprueba en 24 puntos de su recorrido con `canHit()`, que despeja la velocidad para cada tiempo de vuelo (trayectoria con aceleración constante) y exige velocidad ≤ 95 % del máximo y ángulo permitido. También se exige que dos dianas no se solapen en los primeros 12 s. Medido: niveles 1–300 en 50 ms y ninguno se queda con menos dianas de las previstas.
+
+## Archivos
+
+| Archivo | Qué es |
+|---|---|
+| `index.html` | Todo el juego: CSP, estilos, marcado y lógica. Al final del script registra el service worker. |
+| `sw.js` | Service worker: caché para jugar sin conexión. Constante `CACHE` con la versión. |
+| `manifest.webmanifest` | Manifiesto PWA (`orientation: landscape`). |
+| `icon.svg`, `icon-192.png`, `icon-512.png` | Iconos (diana con flecha). Los PNG se generan desde el SVG con `iconos.mjs` de la skill. |
+| `herramientas/actualizar-csp.mjs` | Recalcula la CSP de `index.html`. |
+| `herramientas/preparar-publicacion.mjs` | Antes de publicar: LF, CSP, `FILES` y subida de `CACHE` si hace falta. |
+| `.gitattributes`, `.gitignore` | LF obligatorio (hashes de la CSP) y archivos locales ignorados. |
+
+**Antes de publicar: `node herramientas/preparar-publicacion.mjs`** (sube `CACHE` en `sw.js` solo si hace falta; no editarla a mano). Si se añade un archivo, inclúyelo en `FILES`. La instalación usa `cache: 'reload'`; no quitarlo. Al activarse borra solo las cachés con su prefijo `arquero-`.
+
+## Seguridad: Content-Security-Policy por hash
+
+- **Después de cualquier cambio en el `<script>` o el `<style>`: `node herramientas/actualizar-csp.mjs`** (y `--comprobar` antes de un commit). Si no, el juego sale en blanco.
+- Solo un `<script>` y un `<style>` en línea. Nada de `onclick=`, `style="…"` ni HTML como texto: `createElement`, `textContent` y `el.style` / `style.setProperty`. El juego se dibuja en `<canvas>`, que la CSP no restringe.
+- Saltos de línea LF siempre.
+- Lo que se carga de `localStorage` (`arquero-v1`) se valida en `check()` y se reconstruye.
+- Todo lo que cambie `S` empieza con `if(busy)return;`. `busy` está activo mientras vuela una flecha y durante la pausa antes de la tarjeta de victoria o derrota (`end()`).
+- Live Server: su recarga automática queda bloqueada por la CSP; recargar a mano.
+
+## Estructura de `index.html`
+
+- **constantes**: mundo, física, colores de los anillos.
+- **niveles**: `mulberry32`, `posAt(diana,t)` (movimiento `v`/`h`/`c` con seno), `canHit`, `levelDef(n)`.
+- **estado y guardado**: `S` = `{lvl, max, stars[], run:{lvl, hit[], used, miss}, opts:{guide,pet,sound}}`. `R` es la escena del nivel (dianas con su estado, flecha en vuelo, flechas clavadas, rastro, textos flotantes) y no se guarda. `startLevel(n, restore)` reanuda la ronda guardada si es de ese nivel y sigue abierta; si no, empieza de cero. Al ganar o perder la ronda terminada se queda en `S.run` y al cargar se descarta.
+- **cabecera**: `hud()` y `fit()`. La cabecera flota sobre el lienzo con `pointer-events:none`; solo los botones y el gato reciben toques.
+- **geometría del arquero**: `bow(ángulo,tensión)` da mano, culatín, puntas del arco y punta de la flecha (punto de salida).
+- **lienzo**: `resize()` con `ResizeObserver`. Escala `min(ancho/1200, alto/600)`, centrado en horizontal y con el suelo abajo; cielo y hierba se extienden fuera del mundo.
+- **física**: `step(dt)`; **disparo y resultado**: `shoot`, `onHit`, `onMiss`, `end`.
+- **victoria y derrota**: `win`, `fail`, `intro` (frase del gato al empezar cada nivel, con las novedades).
+- **apuntar**, **dibujo** (`draw`, `drawArrow`, `drawArcher`, `drawWind`), **botones**, **ajustes**, **mascota**, **sonido**, **arranque**.
+
+## Nubes con forma de animal
+
+`makeClouds(n)` da 6 nubes por nivel con su propio `mulberry32(n*131+5)` (no toca el RNG de los niveles): las dos primeras siempre son animales y el resto, animal en un 45 % de los casos y nube normal en el resto. Animales: cerdo, gato, conejo, oveja, pez, pájaro, elefante y búho cascarrabias (de frente, con el ceño fruncido), dibujados en `drawCloud` con elipses y triángulos blancos y detalles en `#a9cdee`. Miran hacia donde sopla el viento y van más rápido cuanto más fuerte es. Al empezar un nivel sin novedades, el gato comenta una de ellas el 40 % de las veces (`CLOUDSAY`).
+
+## Mascota
+
+Saluda y avisa de las novedades al empezar el nivel (viento, dianas que se mueven…); se alegra con cada acierto (con el color del anillo) y celebra el centro; tras un fallo dice "¡Por un pelo!" si pasó a menos de 30 unidades del borde, "Te has quedado corto" o "Te has pasado" según dónde cayó; avisa de la última flecha; celebra la victoria y se apena al quedarse sin flechas.
+
+## Sonido
+
+Crujido al tensar (cada 20 % de fuerza), chasquido de cuerda + silbido al soltar (más agudo con más fuerza), golpe seco al acertar (con campanita en el centro), golpe sordo en la hierba, arpegio de victoria, tres notas descendentes al perder. Medido en headless: pico 0,39.
+
+## Probar
+
+- Local: Live Server o abrir `index.html`. El service worker solo se registra en https.
+- Tamaños: 844×390 (móvil en horizontal), 1000×700 y 390×844 (aviso de girar).
+- Para jugar en headless: un solucionador en Node que extrae `levelDef` del script y busca ángulo y fuerza para cada diana, y eventos `PointerEvent` sintéticos sobre `#cv` (el script envuelve `setPointerCapture` en `try` porque con punteros sintéticos lanza un error).
+
+## Despliegue
+
+Repositorio `arquero-pwa` en GitHub, Pages desde `main` en la raíz: `https://acejudo.github.io/arquero-pwa/`.
+
+## Decisiones tomadas
+
+- Arrastrar y soltar desde cualquier punto (no solo desde el muñeco): en el móvil el dedo taparía al arquero.
+- Horizontal, porque las dianas necesitan distancia.
+- Flechas limitadas con estrellas según los fallos.
+- Sin botón de deshacer: en un juego de habilidad no tiene sentido. Reiniciar nivel pide doble toque si ya se disparó.
+- Se queda en pantalla el rastro del último tiro para corregir el siguiente.
+
+## Ideas pendientes
+
+- Obstáculos (muros, árboles) entre el arquero y las dianas.
+- Dianas que solo cuentan en el centro, o que necesitan dos impactos.
+- Objetivos especiales: globos, manzanas, botellas.
+- Puntuación total y récord por nivel.
+- Ajustar la dificultad del viento tras probarlo en el móvil.
+- No usar personajes con derechos de autor (Angry Birds, etc.) en las nubes ni en otros dibujos: siempre diseños propios.
