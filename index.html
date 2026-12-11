@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-LtKE9zP+feuCHSKlVaWog5tgWXOme4GDupCsVJ/Y95k='; style-src 'sha256-Nx+TTZ3kPMwIklmj/q+t0/8wRO4VZ4MTjxdHv9swihk='; font-src 'self'; img-src 'self'; manifest-src 'self'; worker-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-K4J/JctQrwmg4wpwYg2iKdVFz1OS/QojtDX9xAl4ZKc='; style-src 'sha256-Nx+TTZ3kPMwIklmj/q+t0/8wRO4VZ4MTjxdHv9swihk='; font-src 'self'; img-src 'self'; manifest-src 'self'; worker-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#3a8fd8">
 <meta name="description" content="Tensa el arco, calcula la parábola y acierta en todas las dianas. Niveles con viento y dianas que se mueven.">
@@ -516,7 +516,7 @@ function onHit(t,p,q){
   const down=S.run.dmg[t.i]>=t.hp; // la diana gigante aguanta varios impactos
   if(down){t.done=true;t.hitT=R.time;t.fx=p.x;t.fy0=p.y;S.run.hit[t.i]=true}
   else{t.flash=R.time;R.fl.push({x:p.x,y:p.y+t.r+30,txt:`¡Quedan ${t.hp-S.run.dmg[t.i]}!`,col:'#ffffff',t:0})}
-  if(A.final){R.slow=.6;R.hold={x:p.x,y:p.y}}
+  if(A.final){R.slow=.3;R.hold={x:p.x,y:p.y}}
   vib(A.final||ring===0?[30,40,70]:25);
   R.trail=A.path;R.arrow=null;save();
   const sp=SPEC[t.t];
@@ -930,11 +930,12 @@ function frame(ts){
   if(!R)return;
   // Red de seguridad: busy sin flecha en vuelo ni final pendiente no debería pasar; si pasa, se libera.
   if(busy&&!R.arrow&&!R.ending)busy=false;
-  // cámara lenta en el golpe final: justo antes del impacto y un momento después
+  // cámara lenta en el golpe final: solo el último tramo antes del impacto (~0,6 s reales) y un instante después
+  const SLOW_IN=.15,SLOW_K=.25,ZOOM_IN=.25;
   const A=R.arrow;let k=1;
-  if(A&&A.final&&A.t>A.final-.45)k=.22;else if(R.slow>0){k=.35;R.slow-=dt}
-  const cam=R.cam,focus=A&&A.final&&A.t>A.final-.6?{x:A.x,y:A.y}:R.ending&&R.hold?R.hold:null;
-  const zt=focus&&!RM?1.7:1;if(focus&&cam.z<1.01){cam.x=focus.x;cam.y=focus.y}cam.z+=(zt-cam.z)*Math.min(1,dt*5);if(focus){cam.x+=(focus.x-cam.x)*Math.min(1,dt*8);cam.y+=(focus.y-cam.y)*Math.min(1,dt*8)}
+  if(A&&A.final&&A.t>A.final-SLOW_IN)k=SLOW_K;else if(R.slow>0){k=.4;R.slow-=dt}
+  const cam=R.cam,focus=A&&A.final&&A.t>A.final-ZOOM_IN?{x:A.x,y:A.y}:R.ending&&R.hold?R.hold:null;
+  const zt=focus&&!RM?1.7:1;if(focus&&cam.z<1.01){cam.x=focus.x;cam.y=focus.y}cam.z+=(zt-cam.z)*Math.min(1,dt*9);if(focus){cam.x+=(focus.x-cam.x)*Math.min(1,dt*8);cam.y+=(focus.y-cam.y)*Math.min(1,dt*8)}
   try{step(dt*k);draw()}catch(err){if(!frame.err){frame.err=1;toast('Error: '+(err&&err.message||err))}}
 }
 
