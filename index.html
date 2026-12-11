@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-jnxEAQ8FrSDKMWJF/WRl5I6TI5iqlGwVRoxqsPoGgU4='; style-src 'sha256-L1hEe2XPNlif66NDfnb62KmLGelAxN5XwGVUKKF/gMg='; font-src 'self'; img-src 'self'; manifest-src 'self'; worker-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-lolFp+3FO7EIOMqHX8VCFm+VXyH+p15U8Ez/UOCYTBM='; style-src 'sha256-NuUKSqi3HOWC3grk2SIsAxfluye+I10Fqu7WKAE/qEs='; font-src 'self'; img-src 'self'; manifest-src 'self'; worker-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#3a8fd8">
 <meta name="description" content="Tensa el arco, calcula la parábola y acierta en todas las dianas. Niveles con viento y dianas que se mueven.">
@@ -59,6 +59,8 @@ header{position:absolute;z-index:6;top:0;left:0;right:0;display:flex;align-items
 .ib:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .ib svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 .ib:disabled{opacity:.35;cursor:default}
+#bFull .fs-out,#bFull.on .fs-in{display:none}
+#bFull.on .fs-out{display:block}
 .card .ib{background:rgba(255,255,255,.07);border-color:var(--edge)}
 .toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translate(-50%,20px);opacity:0;background:#1c2747;border:1px solid var(--edge);padding:10px 16px;border-radius:14px;transition:.25s;z-index:20;pointer-events:none;max-width:calc(100% - 32px);text-align:center}
 .toast.on{opacity:1;transform:translate(-50%,0)}
@@ -130,6 +132,7 @@ header{position:absolute;z-index:6;top:0;left:0;right:0;display:flex;align-items
       <div class="say" id="say" aria-live="polite"></div>
     </div>
     <div class="btns">
+      <button class="ib" id="bFull" aria-label="Pantalla completa" title="Pantalla completa" hidden><svg class="fs-in" viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg><svg class="fs-out" viewBox="0 0 24 24"><path d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/></svg></button>
       <button class="ib" id="bLevels" aria-label="Niveles" title="Niveles"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="6" height="6" rx="1.5"/><rect x="14" y="4" width="6" height="6" rx="1.5"/><rect x="4" y="14" width="6" height="6" rx="1.5"/><rect x="14" y="14" width="6" height="6" rx="1.5"/></svg></button>
       <button class="ib" id="bRestart" aria-label="Reiniciar nivel" title="Reiniciar nivel"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg></button>
       <button class="ib" id="bSet" aria-label="Ajustes" title="Ajustes"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg></button>
@@ -443,7 +446,7 @@ function draw(){
   // cielo, sol y nubes
   let g=c.createLinearGradient(0,v.y0,0,GROUND);g.addColorStop(0,'#5fb4f2');g.addColorStop(1,'#d8f1ff');
   c.fillStyle=g;c.fillRect(v.x0,v.y0,v.x1-v.x0,GROUND-v.y0);
-  c.fillStyle='rgba(255,246,190,.9)';c.beginPath();c.arc(v.x1-120,Math.max(v.y0+90,40),46,0,7);c.fill();
+  c.fillStyle='rgba(255,246,190,.9)';c.beginPath();c.arc(v.x1-200,Math.max(v.y0+170,110),46,0,7);c.fill();
   for(const cl of R.clouds){
     const span=v.x1-v.x0+500,sp=RM?0:cl.sp*(1+Math.abs(R.def.wind)*.3)*Math.sign(R.def.wind||1);
     const x=v.x0-250+(((cl.o+T*sp)%span)+span)%span;
@@ -485,11 +488,15 @@ function draw(){
     c.globalAlpha=1;
   }
   // rastro del último tiro
-  if(R.trail){c.fillStyle='rgba(255,255,255,.45)';for(let i=0;i<R.trail.length;i+=3){c.beginPath();c.arc(R.trail[i][0],R.trail[i][1],2.2,0,7);c.fill()}}
+  // rastro: puntos blancos con borde oscuro, más discretos que la guía
+  if(R.trail){c.fillStyle='rgba(255,255,255,.7)';c.strokeStyle='rgba(20,40,80,.35)';c.lineWidth=1.2;for(let i=0;i<R.trail.length;i+=3){c.beginPath();c.arc(R.trail[i][0],R.trail[i][1],2.6,0,7);c.fill();c.stroke()}}
   // guía de trayectoria (solo gravedad: el viento lo calcula el jugador)
   if(aim&&aim.p>=.12&&S.opts.guide){
     const b=bow(aim.ang,aim.p);let x=b.tip.x,y=b.tip.y,vx=b.d.x*aim.p*VMAX,vy=b.d.y*aim.p*VMAX;const dt=1/40,n=Math.round(R.def.guide/dt);
-    for(let i=1;i<=n;i++){vy+=G*dt;x+=vx*dt;y+=vy*dt;if(y>GROUND)break;if(i%2)continue;c.fillStyle=`rgba(255,255,255,${.95*(1-i/n)})`;c.beginPath();c.arc(x,y,4,0,7);c.fill()}
+    for(let i=1;i<=n;i++){vy+=G*dt;x+=vx*dt;y+=vy*dt;if(y>GROUND)break;if(i%2)continue;
+      // en vez de desvanecerse del todo, encogen y no bajan del 60 % de opacidad; el borde oscuro los separa del cielo claro
+      const k=i/n;c.globalAlpha=1-k*.4;c.fillStyle='#fff';c.strokeStyle='#1d3f78';c.lineWidth=2;c.beginPath();c.arc(x,y,5.5-k*2.5,0,7);c.fill();c.stroke()}
+    c.globalAlpha=1;
   }
   drawArcher(c);
   // flecha en vuelo y aviso si sale por arriba
@@ -741,6 +748,22 @@ function sndHiss(){
 }
 
 /* ---------- arranque ---------- */
+/* ---------- pantalla completa ---------- */
+// En el navegador de Android oculta las barras y bloquea el horizontal. iPhone no tiene Fullscreen API para páginas:
+// allí el botón no aparece. Instalada como app tampoco hace falta (el manifiesto pide "fullscreen").
+const D=document,fsEl=()=>D.fullscreenElement||D.webkitFullscreenElement;
+const installed=matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches||navigator.standalone===true;
+$('bFull').hidden=installed||!(D.fullscreenEnabled||D.webkitFullscreenEnabled);
+$('bFull').addEventListener('click',async()=>{
+  try{
+    if(fsEl()){await(D.exitFullscreen||D.webkitExitFullscreen).call(D);return}
+    const r=D.documentElement;await(r.requestFullscreen?r.requestFullscreen({navigationUI:'hide'}):r.webkitRequestFullscreen());
+    try{await screen.orientation.lock('landscape')}catch(e){} // solo funciona en pantalla completa y en algunos navegadores
+  }catch(e){toast('Este navegador no permite la pantalla completa')}
+});
+const fsSync=()=>{$('bFull').classList.toggle('on',!!fsEl());$('bFull').setAttribute('aria-label',fsEl()?'Salir de pantalla completa':'Pantalla completa')};
+D.addEventListener('fullscreenchange',fsSync);D.addEventListener('webkitfullscreenchange',fsSync);
+
 S=load();startLevel(S.lvl,true);resize();
 setTimeout(()=>{if(S.run.used===0)intro();else petSay('hello','¡Seguimos!',2000)},500);
 requestAnimationFrame(frame);

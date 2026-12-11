@@ -29,7 +29,7 @@ Juego de tiro con arco en horizontal: se arrastra hacia atrás para tensar el ar
 |---|---|
 | `index.html` | Todo el juego: CSP, estilos, marcado y lógica. Al final del script registra el service worker. |
 | `sw.js` | Service worker: caché para jugar sin conexión. Constante `CACHE` con la versión. |
-| `manifest.webmanifest` | Manifiesto PWA (`orientation: landscape`). |
+| `manifest.webmanifest` | Manifiesto PWA (`orientation: landscape`, `display: fullscreen`). |
 | `icon.svg`, `icon-192.png`, `icon-512.png` | Iconos (diana con flecha). Los PNG se generan desde el SVG con `iconos.mjs` de la skill. |
 | `herramientas/actualizar-csp.mjs` | Recalcula la CSP de `index.html`. |
 | `herramientas/preparar-publicacion.mjs` | Antes de publicar: LF, CSP, `FILES` y subida de `CACHE` si hace falta. |
@@ -87,6 +87,7 @@ Repositorio `arquero-pwa` en GitHub, Pages desde `main` en la raíz: `https://ac
 - Flechas limitadas con estrellas según los fallos.
 - Sin botón de deshacer: en un juego de habilidad no tiene sentido. Reiniciar nivel pide doble toque si ya se disparó.
 - Se queda en pantalla el rastro del último tiro para corregir el siguiente.
+- Pantalla completa: botón `#bFull` (Fullscreen API + `screen.orientation.lock('landscape')`) solo en el navegador y si lo admite; en iPhone no existe para páginas y no aparece. El manifiesto usa `"display": "fullscreen"`, así que la app instalada no muestra barras.
 
 ## Ideas pendientes
 

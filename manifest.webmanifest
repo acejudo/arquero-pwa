@@ -4,7 +4,7 @@
   "description": "Tensa el arco, calcula la parábola y acierta en todas las dianas. Niveles con viento y dianas que se mueven.",
   "start_url": "./",
   "scope": "./",
-  "display": "standalone",
+  "display": "fullscreen",
   "orientation": "landscape",
   "background_color": "#9fd6ff",
   "theme_color": "#3a8fd8",
