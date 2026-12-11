@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-lolFp+3FO7EIOMqHX8VCFm+VXyH+p15U8Ez/UOCYTBM='; style-src 'sha256-NuUKSqi3HOWC3grk2SIsAxfluye+I10Fqu7WKAE/qEs='; font-src 'self'; img-src 'self'; manifest-src 'self'; worker-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-qsfE/1XTuVKNuaR4pt9ETx4c/HL4tpd8CWmrcHEQrEs='; style-src 'sha256-NuUKSqi3HOWC3grk2SIsAxfluye+I10Fqu7WKAE/qEs='; font-src 'self'; img-src 'self'; manifest-src 'self'; worker-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#3a8fd8">
 <meta name="description" content="Tensa el arco, calcula la parábola y acierta en todas las dianas. Niveles con viento y dianas que se mueven.">
@@ -198,6 +198,8 @@ function mulberry32(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15
 // Posición de una diana en el instante t (s desde que empezó el nivel).
 function posAt(c,t){
   if(!c.m)return{x:c.x,y:c.y};
+  // globo: sube de yb a yt en p segundos, se desvanece arriba y vuelve a salir por abajo; s = fracción del recorrido
+  if(c.m.k==='u'){const s=((t/c.m.p+c.m.ph)%1+1)%1;return{x:c.x+12*Math.sin(t*1.6+c.m.ph*7),y:c.m.yb-s*(c.m.yb-c.m.yt),s}}
   const s=2*Math.PI*t/c.m.p+c.m.ph,a=c.m.a;
   if(c.m.k==='v')return{x:c.x,y:c.y+a*Math.sin(s)};
   if(c.m.k==='h')return{x:c.x+a*Math.sin(s),y:c.y};
@@ -206,39 +208,67 @@ function posAt(c,t){
 // ¿Hay un tiro (velocidad ≤ 95 % del máximo, ángulo permitido) que pase por (px,py) con este viento?
 // Con aceleración constante la trayectoria es x0+v·t+½a·t²: para cada tiempo de vuelo se despeja la velocidad.
 // La curva es convexa en y, así que si empieza y acaba sobre el suelo no lo toca por el camino.
-function canHit(px,py,windA){
+// Con obstáculos (espantapájaros), además el camino no puede atravesar ninguno.
+function canHit(px,py,windA,obs=[]){
   const ox=SH.x+60,oy=SH.y-6,dx=px-ox,dy=py-oy;
   for(let t=.15;t<=4;t+=.02){
     const vx=(dx-.5*windA*t*t)/t,vy=(dy-.5*G*t*t)/t;
     if(vx<=0||Math.hypot(vx,vy)>VMAX*.95)continue;
-    const a=Math.atan2(vy,vx);if(a>=AMIN&&a<=AMAX)return true;
+    const a=Math.atan2(vy,vx);if(a<AMIN||a>AMAX)continue;
+    if(obs.length&&blocked(ox,oy,vx,vy,windA,t,obs))continue;
+    return true;
   }
   return false;
 }
+const inObs=(o,x,y,m=0)=>o.k==='c'?Math.hypot(x-o.x,y-o.y)<o.r+m:x>o.x0-m&&x<o.x1+m&&y>o.y0-m&&y<o.y1+m;
+function blocked(ox,oy,vx,vy,ax,t,obs){for(let k=1;k<40;k++){const s=t*k/40,x=ox+vx*s+.5*ax*s*s,y=oy+vy*s+.5*G*s*s;if(obs.some(o=>inObs(o,x,y,4)))return true}return false}
+// Espantapájaros bajo una manzana en (x,y): cabeza, camisa, brazos y palo. Las flechas se clavan en él.
+const scareObs=(x,y)=>[{k:'c',x,y:y+33,r:18},{k:'r',x0:x-17,y0:y+50,x1:x+17,y1:y+110},{k:'r',x0:x-46,y0:y+56,x1:x+46,y1:y+68},{k:'r',x0:x-3,y0:y+110,x1:x+3,y1:GROUND}];
+const balloonAlpha=p=>p.s===undefined?1:Math.max(0,Math.min(1,p.s/.08,(1-p.s)/.08));
 // Qué trae cada nivel: 1–3 una diana fija; 4+ dos; 5+ viento; 6+ dianas que suben y bajan;
-// 9+ tres; 10+ de lado a lado; 16+ a veces cuatro; 18+ en círculo. Cada vez más pequeñas y la guía más corta.
+// 7+ manzana sobre un espantapájaros; 8+ botellas; 9+ tres objetivos; 10+ de lado a lado; 12+ globos que suben;
+// 16+ a veces cuatro; 18+ en círculo. Cada vez más pequeñas y la guía más corta.
+// Si algún objetivo queda tapado por un espantapájaros, se genera otra vez con otra semilla (att).
+const SPECIAL={7:'manzana',8:'botella',12:'globo'};
+const BALLOON=['#ff4d5e','#ffd23a','#3aa8ff','#ff6fcf','#9b5cff','#3ccf6e'];
 function levelDef(n){
-  const r=mulberry32(n*7919+17),R2=(a,b)=>a+r()*(b-a);
+  for(let att=0;;att++){
+    const d=genLevel(n,att);
+    const ok=d.targets.every(c=>{const per=c.m?c.m.p:1;return[...Array(24)].every((_,j)=>{const p=posAt(c,per*j/24);return canHit(p.x,p.y,d.windA,d.obs)})});
+    if(ok||att>=15)return d;
+  }
+}
+function genLevel(n,att){
+  const r=mulberry32(n*7919+17+att*7777),R2=(a,b)=>a+r()*(b-a);
   const count=n<4?1:n<9?2:n<16?3:(n%3===0?4:3);
   const wind=n<5||(n>6&&r()<.2)?0:Math.max(1,Math.round(Math.min(10,1+(n-5)*.45+R2(-1,1.5))))*(r()<.5?-1:1);
   const windA=wind*WINDK;
   const guide=n<=4?1.1:n<=10?.65:.38;
   const pMove=n<6?0:Math.min(.85,.4+(n-6)*.05);
   const kinds=['v'];if(n>=10)kinds.push('h');if(n>=18)kinds.push('c');
-  const targets=[];
+  const types=['manzana'];if(n>=8)types.push('botella');if(n>=12)types.push('globo');
+  const targets=[],obs=[];
   for(let i=0;i<count;i++){
     for(let k=0;k<80;k++){
-      const c={x:R2(560,1120),y:R2(200,460),r:Math.max(20,R2(40,50)-n*.9),m:null};
-      if(r()<pMove||(n===6&&i===0))c.m={k:kinds[Math.floor(r()*kinds.length)],a:R2(40,Math.min(130,55+n*3)),p:Math.max(1.8,R2(3.4,5)-n*.05),ph:r()*Math.PI*2};
-      const per=c.m?c.m.p:1,ok=[...Array(24)].every((_,j)=>{const p=posAt(c,per*j/24);return p.x>=540&&p.x<=1150&&p.y>=170&&p.y<=GROUND-c.r-40&&canHit(p.x,p.y,windA)});
+      const ty=i===0&&SPECIAL[n]?SPECIAL[n]:n>=7&&r()<.35?types[Math.floor(r()*types.length)]:'diana';
+      let c;
+      if(ty==='diana'){
+        c={t:ty,x:R2(560,1120),y:R2(200,460),r:Math.max(20,R2(40,50)-n*.9),m:null};
+        if(r()<pMove||(n===6&&i===0))c.m={k:kinds[Math.floor(r()*kinds.length)],a:R2(40,Math.min(130,55+n*3)),p:Math.max(1.8,R2(3.4,5)-n*.05),ph:r()*Math.PI*2};
+      }
+      else if(ty==='manzana')c={t:ty,x:R2(600,1100),y:GROUND-R2(150,270),r:16,m:null};
+      else if(ty==='botella')c={t:ty,x:R2(580,1120),y:R2(250,440),r:15,m:null};
+      else c={t:ty,x:R2(640,1080),y:310,r:24,col:BALLOON[Math.floor(r()*BALLOON.length)],m:{k:'u',yb:450,yt:175,p:Math.max(5,R2(8,11)-n*.04),ph:r()}};
+      const own=ty==='manzana'?scareObs(c.x,c.y):[],all=obs.concat(own);
+      const per=c.m?c.m.p:1,ok=[...Array(24)].every((_,j)=>{const p=posAt(c,per*j/24);return p.x>=540&&p.x<=1150&&p.y>=170&&p.y<=GROUND-c.r-40&&!obs.some(o=>inObs(o,p.x,p.y,c.r+10))&&canHit(p.x,p.y,windA,all)});
       if(!ok)continue;
       let far=true;
-      for(const o of targets)for(let t=0;t<12&&far;t+=.1){const a=posAt(o,t),b=posAt(c,t);if(Math.hypot(a.x-b.x,a.y-b.y)<o.r+c.r+18)far=false}
+      for(const o of targets)for(let t=0;t<12&&far;t+=.1){const a=posAt(o,t),b=posAt(c,t);if(Math.hypot(a.x-b.x,a.y-b.y)<o.r+c.r+18||own.some(q=>inObs(q,a.x,a.y,o.r+10)))far=false}
       if(!far)continue;
-      targets.push(c);break;
+      targets.push(c);obs.push(...own);break;
     }
   }
-  return{n,targets,wind,windA,guide,arrows:targets.length+Math.max(1,3-Math.floor(n/10))};
+  return{n,targets,obs,wind,windA,guide,arrows:targets.length+Math.max(1,3-Math.floor(n/10))};
 }
 
 /* ---------- estado y guardado ---------- */
@@ -261,7 +291,7 @@ const alive=()=>R.tl.filter(t=>!t.done);
 
 function startLevel(n,restore){
   const def=levelDef(n);
-  R={def,time:0,arrow:null,ground:[],trail:null,fl:[],ang:-.35,tl:def.targets.map((t,i)=>({...t,i,done:false,gone:false,hitT:0,fx:0,fy0:0,fy:0,fv:0,arrows:[]})),clouds:makeClouds(n)};
+  R={def,time:0,arrow:null,ground:[],trail:null,fl:[],ang:-.35,tl:def.targets.map((t,i)=>({...t,i,done:false,gone:false,hitT:0,fx:0,fy0:0,fy:0,fv:0,arrows:[]})),clouds:makeClouds(n),obs:def.obs,stuck:[],parts:[]};
   const r=S.run;
   if(restore&&r&&r.lvl===n&&r.hit.length===R.tl.length&&r.used<def.arrows&&!r.hit.every(Boolean))r.hit.forEach((h,i)=>{if(h)R.tl[i].done=R.tl[i].gone=true});
   else S.run={lvl:n,hit:R.tl.map(()=>false),used:0,miss:0};
@@ -270,9 +300,11 @@ function startLevel(n,restore){
 }
 
 /* ---------- cabecera ---------- */
+// "dianas" si solo hay dianas; "objetivos" si hay manzanas, botellas o globos
+const noun=d=>R.tl.every(t=>t.t==='diana')?(d===1?'diana':'dianas'):(d===1?'objetivo':'objetivos');
 function hud(){
   const l=left(),d=alive().length;
-  $('sub').textContent=`Nivel ${S.lvl} · ${l} ${l===1?'flecha':'flechas'} · ${d} ${d===1?'diana':'dianas'}`;
+  $('sub').textContent=`Nivel ${S.lvl} · ${l} ${l===1?'flecha':'flechas'} · ${d} ${noun(d)}`;
   $('petw').hidden=!S.opts.pet;
   fit();
 }
@@ -313,6 +345,8 @@ function step(dt){
   R.time+=dt;
   for(const f of R.fl)f.t+=dt;R.fl=R.fl.filter(f=>f.t<1.2);
   for(const t of R.tl)if(t.done&&!t.gone&&R.time-t.hitT>.5){t.fv+=G*.8*dt;t.fy+=t.fv*dt;if(t.fy0+t.fy>H+300)t.gone=true}
+  for(const q of R.parts){q.vy+=G*.7*dt;q.x+=q.vx*dt;q.y+=q.vy*dt;q.rot+=q.vr*dt;q.life-=dt}
+  R.parts=R.parts.filter(q=>q.life>0);
   const A=R.arrow;if(!A)return;
   const n=6,h=dt/n;
   for(let i=0;i<n;i++){
@@ -320,12 +354,17 @@ function step(dt){
     A.vx+=R.def.windA*h;A.vy+=G*h;A.x+=A.vx*h;A.y+=A.vy*h;A.t+=h;
     for(const t of R.tl){
       if(t.done)continue;
-      const p=posAt(t,R.time),q=closest(px,py,A.x,A.y,p.x,p.y),d=Math.hypot(q.x-p.x,q.y-p.y);
+      const p=posAt(t,R.time);if(balloonAlpha(p)<.4)continue; // globo saliendo o entrando: aún no se puede reventar
+      const q=closest(px,py,A.x,A.y,p.x,p.y),d=Math.hypot(q.x-p.x,q.y-p.y);
       A.near=Math.min(A.near,d-t.r);
       if(d<=t.r){onHit(t,p,q);return}
     }
-    if(A.y>=GROUND){A.y=GROUND+4;R.ground.push({x:A.x,y:A.y,a:Math.atan2(A.vy,A.vx)});if(R.ground.length>30)R.ground.shift();sndThud();onMiss(true);return}
-    if(A.x>W+250||A.x<-250||A.t>9){onMiss(false);return}
+    for(const o of R.obs){
+      const hit=o.k==='c'?(()=>{const q=closest(px,py,A.x,A.y,o.x,o.y);return Math.hypot(q.x-o.x,q.y-o.y)<o.r})():inObs(o,A.x,A.y);
+      if(hit){R.stuck.push({x:A.x,y:A.y,a:Math.atan2(A.vy,A.vx)});sndScare();onMiss('obs');return}
+    }
+    if(A.y>=GROUND){A.y=GROUND+4;R.ground.push({x:A.x,y:A.y,a:Math.atan2(A.vy,A.vx)});if(R.ground.length>30)R.ground.shift();sndThud();onMiss('ground');return}
+    if(A.x>W+250||A.x<-250||A.t>9){onMiss('out');return}
   }
   A.path.push([A.x,A.y]);
 }
@@ -342,23 +381,34 @@ function shoot(a){
   R.arrow={x:g.tip.x,y:g.tip.y,vx:g.d.x*a.p*VMAX,vy:g.d.y*a.p*VMAX,t:0,path:[[g.tip.x,g.tip.y]],near:1e9,land:0};
   R.ang=a.ang;busy=true;sndShoot(a.p);hud();
 }
+const SPEC={manzana:{txt:'¡Manzana! +10',col:'#ff6b5e',snd:()=>sndApple()},botella:{txt:'¡Crash! +8',col:'#5fe08f',snd:()=>sndGlass()},globo:{txt:'¡Pum! +5',col:'#ffd23a',snd:()=>sndPop()}};
+// Trozos que salen volando (cristal o goma) y caen con la gravedad.
+function burst(p,col,n){for(let i=0;i<n;i++)R.parts.push({x:p.x,y:p.y,vx:(Math.random()-.3)*360,vy:-60-Math.random()*280,rot:Math.random()*6,vr:(Math.random()-.5)*16,col,sz:3+Math.random()*5,life:1+Math.random()*.4})}
 function onHit(t,p,q){
   const A=R.arrow,d=Math.hypot(q.x-p.x,q.y-p.y),ring=Math.min(4,Math.floor(d/t.r*5));
   t.done=true;t.hitT=R.time;t.fx=p.x;t.fy0=p.y;t.arrows.push({ox:q.x-p.x,oy:q.y-p.y,a:Math.atan2(A.vy,A.vx)});
   S.run.hit[t.i]=true;R.trail=A.path;R.arrow=null;save();
-  R.fl.push({x:p.x,y:p.y-t.r-12,txt:ring===0?'¡Diana! +10':'+'+PTS[ring],col:RING[ring===4?3:ring],t:0});
-  sndHit(ring);hud();
+  const sp=SPEC[t.t];
+  if(!sp){R.fl.push({x:p.x,y:p.y-t.r-12,txt:ring===0?'¡Diana! +10':'+'+PTS[ring],col:RING[ring===4?3:ring],t:0});sndHit(ring)}
+  else{
+    R.fl.push({x:p.x,y:p.y-t.r-16,txt:sp.txt,col:sp.col,t:0});sp.snd();
+    if(t.t!=='manzana'){t.gone=true;burst(p,t.t==='botella'?'#2fae5f':t.col,t.t==='botella'?16:11)} // la manzana cae con la flecha; botellas y globos revientan
+  }
+  hud();
   if(alive().length===0){petSay('party',pick(PH.party),2400);end(win)}
   else if(left()<=0){end(fail)}
+  else if(sp)petSay('happy',pick(PH[t.t]),1600,sp.col);
   else if(ring===0){petSay('party',pick(PH.bull),1600,RING[0])}
   else if(left()===1&&alive().length===1)petSay('worried',pick(PH.last),1800);
   else petSay('happy',pick(PH.hit),1500,RING[ring===4?3:ring]);
 }
-function onMiss(ground){
+function onMiss(kind){
+  const ground=kind==='ground';
   const A=R.arrow;S.run.miss++;R.trail=A.path;R.arrow=null;save();hud();
   if(left()<=0){end(fail);return}
   let near=null;for(const t of alive()){const p=posAt(t,R.time);if(!near||Math.abs(p.x-A.x)<Math.abs(near.x-A.x))near=p}
   if(left()===1)petSay('worried',pick(PH.last),1800);
+  else if(kind==='obs')petSay('worried',pick(PH.scare),1800);
   else if(A.near<30)petSay('worried',pick(PH.almost),1600);
   else if(ground&&near&&A.x<near.x-40)petSay('think',pick(PH.short),1600);
   else if(near&&A.x>near.x)petSay('think',pick(PH.long),1600);
@@ -394,7 +444,7 @@ function fail(){
   const d=alive().length;lastWon=0;save(); // sin flechas: al cargar, startLevel descarta la ronda
   sndFail();petSay('worried',pick(PH.fail),2400);
   $('winT').textContent='¡Sin flechas!';$('stars').hidden=true;
-  $('winP').textContent=d===1?'Quedaba una diana. ¡Otra vez!':`Quedaban ${d} dianas. ¡Otra vez!`;
+  $('winP').textContent=d===1?`Quedaba un${noun(1)==='diana'?'a':''} ${noun(1)}. ¡Otra vez!`:`Quedaban ${d} ${noun(d)}. ¡Otra vez!`;
   $('bNext').textContent='Reintentar';$('bAgain').hidden=true;
   $('win').hidden=false;
 }
@@ -404,7 +454,7 @@ $('bAgain').addEventListener('click',()=>{$('win').hidden=true;if(lastWon)startL
 function intro(){
   const n=S.lvl,d=R.def;
   const an=R.clouds.filter(c=>c.k!=='nube');
-  const m=n===1?'¡Tira hacia atrás y suelta!':n===4?'¡Ahora dos dianas!':n===5&&d.wind?'¡Ojo al viento!':n===6?'¡Esta se mueve!':n===10?'¡Ahora de lado a lado!':n===18?'¡Dan vueltas!':
+  const m=n===1?'¡Tira hacia atrás y suelta!':n===4?'¡Ahora dos dianas!':n===5&&d.wind?'¡Ojo al viento!':n===6?'¡Esta se mueve!':n===7?'¡A la manzana, no al espantapájaros!':n===8?'¡Botellas! Que no quede ni una':n===12?'¡Globos! Se escapan hacia arriba':n===10?'¡Ahora de lado a lado!':n===18?'¡Dan vueltas!':
     an.length&&Math.random()<.4?CLOUDSAY[pick(an).k]:`Nivel ${n}. ${pick(['¡Vamos!','¡Tú puedes!','¡A por ellas!'])}`;
   petSay('hello',m,2000);
 }
@@ -476,17 +526,27 @@ function draw(){
   for(const a of R.ground)drawArrow(c,a.x,a.y,a.a,ALEN,true);
   // dianas
   for(const t of R.tl){
+    if(t.t==='manzana')drawScare(c,t.x,t.y); // el espantapájaros y el poste se quedan aunque caiga lo de encima
+    if(t.t==='botella')drawPost(c,t.x,t.y);
     if(t.gone)continue;
     const p=t.done?{x:t.fx,y:t.fy0+t.fy}:posAt(t,R.time);
-    if(!t.m&&!t.done){c.fillStyle='#8a5a35';c.fillRect(t.x-4,t.y,8,GROUND-t.y);c.fillRect(t.x-18,GROUND-6,36,6)}
-    if(t.m&&!t.done){c.strokeStyle='rgba(60,50,40,.7)';c.lineWidth=2;c.beginPath();c.moveTo(p.x,v.y0);c.lineTo(p.x,p.y-t.r);c.stroke()}
     c.globalAlpha=t.done?Math.max(0,1-(R.time-t.hitT-.5)*.8):1;
-    c.fillStyle='rgba(0,0,0,.18)';c.beginPath();c.arc(p.x+4,p.y+5,t.r+3,0,7);c.fill();
-    c.fillStyle='#7a4c2c';c.beginPath();c.arc(p.x,p.y,t.r+3,0,7);c.fill();
-    for(let k=4;k>=0;k--){c.fillStyle=RING[k];c.beginPath();c.arc(p.x,p.y,t.r*(k+1)/5,0,7);c.fill()}
+    if(t.t==='diana'){
+      if(!t.m&&!t.done){c.fillStyle='#8a5a35';c.fillRect(t.x-4,t.y,8,GROUND-t.y);c.fillRect(t.x-18,GROUND-6,36,6)}
+      if(t.m&&!t.done){c.strokeStyle='rgba(60,50,40,.7)';c.lineWidth=2;c.beginPath();c.moveTo(p.x,v.y0);c.lineTo(p.x,p.y-t.r);c.stroke()}
+      c.fillStyle='rgba(0,0,0,.18)';c.beginPath();c.arc(p.x+4,p.y+5,t.r+3,0,7);c.fill();
+      c.fillStyle='#7a4c2c';c.beginPath();c.arc(p.x,p.y,t.r+3,0,7);c.fill();
+      for(let k=4;k>=0;k--){c.fillStyle=RING[k];c.beginPath();c.arc(p.x,p.y,t.r*(k+1)/5,0,7);c.fill()}
+    }
+    else if(t.t==='manzana')drawApple(c,p.x,p.y);
+    else if(t.t==='botella')drawBottle(c,p.x,p.y);
+    else{c.globalAlpha*=balloonAlpha(p);drawBalloon(c,p.x,p.y,t.col)}
     for(const a of t.arrows)drawArrow(c,p.x+a.ox,p.y+a.oy,a.a,ALEN,true);
     c.globalAlpha=1;
   }
+  for(const a of R.stuck)drawArrow(c,a.x,a.y,a.a,ALEN,true);
+  for(const q of R.parts){c.globalAlpha=Math.min(1,q.life*2);c.save();c.translate(q.x,q.y);c.rotate(q.rot);c.fillStyle=q.col;c.beginPath();c.moveTo(-q.sz,-q.sz/2);c.lineTo(q.sz,0);c.lineTo(-q.sz/2,q.sz);c.fill();c.restore()}
+  c.globalAlpha=1;
   // rastro del último tiro
   // rastro: puntos blancos con borde oscuro, más discretos que la guía
   if(R.trail){c.fillStyle='rgba(255,255,255,.7)';c.strokeStyle='rgba(20,40,80,.35)';c.lineWidth=1.2;for(let i=0;i<R.trail.length;i+=3){c.beginPath();c.arc(R.trail[i][0],R.trail[i][1],2.6,0,7);c.fill();c.stroke()}}
@@ -573,6 +633,38 @@ function drawCloud(c,k,x,y,s,dir){
   }
   c.restore();
 }
+// Objetivos especiales. (x,y) es el centro de lo que hay que acertar.
+function drawScare(c,x,y){
+  c.fillStyle='#8a5a35';c.fillRect(x-3,y+50,6,GROUND-y-50);c.fillRect(x-46,y+58,92,8);
+  c.fillStyle='#f2c94c';for(const s of[-1,1]){c.beginPath();c.moveTo(x+s*44,y+55);c.lineTo(x+s*57,y+51);c.lineTo(x+s*60,y+62);c.lineTo(x+s*57,y+73);c.lineTo(x+s*44,y+69);c.fill()}
+  for(let i=-3;i<=3;i++){c.beginPath();c.moveTo(x+i*5-3,y+104);c.lineTo(x+i*5+(i%2)*2,y+119);c.lineTo(x+i*5+3,y+104);c.fill()}
+  c.fillStyle='#d9534f';c.beginPath();c.moveTo(x-16,y+51);c.lineTo(x+16,y+51);c.lineTo(x+19,y+108);c.lineTo(x-19,y+108);c.fill();
+  c.fillStyle='#b43c38';c.fillRect(x-17,y+70,35,3);c.fillRect(x-18,y+88,37,3);c.fillRect(x-4,y+51,3,57);
+  c.fillStyle='#f0c419';c.fillRect(x+4,y+76,9,9);
+  c.fillStyle='#e8c98a';c.beginPath();c.arc(x,y+33,18,0,7);c.fill();
+  c.fillStyle='#3b2a1a';c.beginPath();c.arc(x-6,y+30,2.6,0,7);c.fill();c.beginPath();c.arc(x+6,y+30,2.6,0,7);c.fill();
+  c.strokeStyle='#3b2a1a';c.lineWidth=1.6;c.beginPath();c.arc(x,y+35,7,.35,Math.PI-.35);c.stroke();
+  c.beginPath();for(let i=-2;i<=2;i++){c.moveTo(x+i*3,y+40);c.lineTo(x+i*3,y+44)}c.stroke();
+}
+function drawApple(c,x,y){
+  c.strokeStyle='#6b4226';c.lineWidth=3;c.lineCap='round';c.beginPath();c.moveTo(x,y-12);c.lineTo(x+2,y-22);c.stroke();
+  c.fillStyle='#3ccf6e';c.beginPath();c.ellipse(x+9,y-19,8,3.5,-.5,0,7);c.fill();
+  c.fillStyle='#e8322f';c.beginPath();c.arc(x-5,y,13,0,7);c.fill();c.beginPath();c.arc(x+5,y,13,0,7);c.fill();
+  c.fillStyle='rgba(255,255,255,.45)';c.beginPath();c.ellipse(x-7,y-5,3.5,6,.3,0,7);c.fill();
+}
+function drawPost(c,x,y){c.fillStyle='#8a5a35';c.fillRect(x-4,y+16,8,GROUND-y-16);c.fillRect(x-15,y+16,30,5);c.fillRect(x-16,GROUND-6,32,6)}
+function drawBottle(c,x,y){
+  c.fillStyle='rgba(39,160,86,.95)';c.fillRect(x-9,y-6,18,22);
+  c.beginPath();c.moveTo(x-9,y-5);c.quadraticCurveTo(x-9,y-14,x-4,y-14);c.lineTo(x+4,y-14);c.quadraticCurveTo(x+9,y-14,x+9,y-5);c.fill();
+  c.fillRect(x-4,y-22,8,9);c.fillStyle='#c9a227';c.fillRect(x-5,y-25,10,4);
+  c.fillStyle='#f4e3b5';c.fillRect(x-9,y+1,18,8);c.fillStyle='rgba(255,255,255,.55)';c.fillRect(x-6,y-11,3,25);
+}
+function drawBalloon(c,x,y,col){
+  c.strokeStyle='rgba(70,70,80,.7)';c.lineWidth=1.5;c.beginPath();c.moveTo(x,y+28);c.quadraticCurveTo(x-9,y+50,x,y+70);c.quadraticCurveTo(x+9,y+90,x,y+108);c.stroke();
+  c.fillStyle=col;c.beginPath();c.ellipse(x,y,21,26,0,0,7);c.fill();
+  c.beginPath();c.moveTo(x-4,y+30);c.lineTo(x+4,y+30);c.lineTo(x,y+24);c.fill();
+  c.fillStyle='rgba(255,255,255,.5)';c.beginPath();c.ellipse(x-8,y-9,5,8,-.4,0,7);c.fill();
+}
 // Flecha con la punta en (x,y); clavada, la punta queda dentro.
 function drawArrow(c,x,y,a,len,stuck,alpha=1){
   const d=dirOf(a),tx=x-d.x*len,ty=y-d.y*len,sx=stuck?x-d.x*8:x;const sy=stuck?y-d.y*8:y;
@@ -657,6 +749,8 @@ addEventListener('keydown',e=>{if(e.key==='Escape'){$('set').hidden=true;$('leve
 /* ---------- mascota ---------- */
 const PH={hit:['¡Bien!','¡Dentro!','¡Buen tiro!','¡Eso es!'],bull:['¡En el centro!','¡Diana!','¡Ojo de halcón!','¡Miau-ravilloso!'],party:['¡Lo has conseguido!','¡Campeón!','¡Todas abajo!'],
   miss:['¡Uy!','Ajusta un poco','Respira y otra vez'],almost:['¡Por un pelo!','¡Casi casi!','¡Rozando!'],short:['Te has quedado corto','Un poco más de fuerza'],long:['Te has pasado','Un poco menos de fuerza'],
+  manzana:['¡Justo en la manzana!','¡Como Guillermo Tell!','¡Ñam, manzana!'],botella:['¡Crash!','¡En mil pedazos!','¡Botella fuera!'],globo:['¡Pum!','¡Explotó!','¡Globo fuera!'],
+  scare:['¡Pobre espantapájaros!','¡A la manzana, no a él!','¡Ay, el espantapájaros!'],
   last:['¡Última flecha!','Respira… la última'],fail:['¡Oh, no!','Otra vez será','¡Casi lo tenías!'],
   pat:['¡Miau!','¡Prrr!','¡Miau, miau!'],angry:['¡Fffff! ¡Déjame!','¡Ya vale! ¡Fffff!','¡Grrr! ¡Basta ya!']};
 const pick=a=>a[Math.floor(Math.random()*a.length)];
@@ -723,6 +817,11 @@ function sndShoot(p){const f=170+p*130;tone(f,{f2:f*.55,d:.28,type:'triangle',v:
 function sndHit(ring){tone(230,{f2:80,d:.14,v:.45});hiss(.08,{f:600,q:.8,v:.25});if(ring===0){tone(1568,{t:.08,d:.6,type:'triangle',v:.14});tone(2349,{t:.08,d:.5,type:'triangle',v:.07})}else if(ring<=2)tone(1046,{t:.06,d:.3,type:'triangle',v:.07})}
 // La flecha se clava en la hierba.
 function sndThud(){tone(130,{f2:70,d:.12,v:.22});hiss(.1,{f:400,q:.7,v:.12})}
+// Globo: estallido de ruido y golpe grave. Botella: ruido agudo y tintineos. Manzana: "chof" y notita. Espantapájaros: paja.
+function sndPop(){hiss(.07,{f:1500,q:.4,v:.55});tone(200,{f2:60,d:.09,v:.3})}
+function sndGlass(){hiss(.3,{f:5200,f2:2800,q:1.2,v:.22});[2637,3322,2960,3951,3136].forEach((f,i)=>tone(f,{t:.02+i*.04,d:.2,type:'triangle',v:.06}))}
+function sndApple(){tone(300,{f2:110,d:.1,v:.4});hiss(.07,{f:1400,q:.8,v:.18});tone(1318,{t:.07,d:.3,type:'triangle',v:.08})}
+function sndScare(){hiss(.14,{f:450,q:.6,v:.25});tone(110,{f2:70,d:.1,v:.2})}
 function sndWin(){[523,659,784,1047,1319].forEach((f,i)=>tone(f,{t:i*.09,d:.45,type:'triangle',v:.16}))}
 function sndFail(){[392,330,262].forEach((f,i)=>tone(f,{t:i*.16,d:.4,type:'triangle',v:.15}))}
 function sndMeow(){

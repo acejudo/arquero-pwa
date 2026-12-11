@@ -20,8 +20,14 @@ Juego de tiro con arco en horizontal: se arrastra hacia atrás para tensar el ar
 - **Dianas**: anillos de 10/8/6/4/2 puntos (oro, rojo, azul, negro, blanco). Un acierto la tumba; los puntos son solo decorativos.
 - **Flechas**: dianas + 3 hasta el nivel 9, + 2 del 10 al 19, + 1 a partir del 20.
 - **Estrellas**: 3 sin fallos, 2 con uno, 1 con más. Sin flechas y con dianas en pie: "¡Sin flechas!" y se repite.
-- **Progresión** (`levelDef`): 1–3 una diana fija; 4+ dos; 5+ viento (5 y 6 siempre; desde el 7, 20 % de niveles sin viento); 6+ dianas que suben y bajan; 9+ tres; 10+ de lado a lado; 16+ cuatro en los múltiplos de 3; 18+ en círculo. El radio baja de ~45 a 20 y el viento sube hasta 10.
-- **Validación**: cada diana se comprueba en 24 puntos de su recorrido con `canHit()`, que despeja la velocidad para cada tiempo de vuelo (trayectoria con aceleración constante) y exige velocidad ≤ 95 % del máximo y ángulo permitido. También se exige que dos dianas no se solapen en los primeros 12 s. Medido: niveles 1–300 en 50 ms y ninguno se queda con menos dianas de las previstas.
+- **Progresión** (`levelDef` → `genLevel`): 1–3 una diana fija; 4+ dos; 5+ viento (5 y 6 siempre; desde el 7, 20 % de niveles sin viento); 6+ dianas que suben y bajan; 7+ manzanas; 8+ botellas; 9+ tres objetivos; 10+ de lado a lado; 12+ globos; 16+ cuatro en los múltiplos de 3; 18+ en círculo. El radio baja de ~45 a 20 y el viento sube hasta 10.
+- **Objetivos especiales** (campo `t` de cada objetivo: `diana`, `manzana`, `botella`, `globo`). Desde el nivel 7, cada objetivo tiene un 35 % de ser especial; el primero de los niveles 7, 8 y 12 es siempre el que se presenta (`SPECIAL`).
+  - **Manzana** (r 16, +10) sobre un **espantapájaros**, que es un obstáculo (`scareObs`: cabeza, camisa, brazos y palo). Si la flecha da en él se queda clavada (`R.stuck`) y cuenta como fallo. Al acertar, la manzana cae con la flecha.
+  - **Botella** (r 15, +8) sobre un poste. Al acertar se rompe en trozos verdes (`burst`) con ruido de cristal.
+  - **Globo** (r 24, +5): movimiento `u`, sube de y=450 a 175 en 5–11 s, se desvanece arriba y vuelve a salir por abajo. Solo se puede reventar con opacidad ≥ 0,4 (`balloonAlpha`).
+  - La cabecera dice "dianas" si solo hay dianas y "objetivos" si hay especiales.
+- **Validación**: `canHit(x,y,viento,obstáculos)` también exige que el camino no atraviese ningún espantapájaros (`blocked`). Si algún objetivo queda tapado, `levelDef` genera el nivel otra vez con otra semilla (`att`, hasta 15 veces). Medido: niveles 1–300 en ~1 s en total, ninguno corto ni tapado. Los niveles 1–6 no cambiaron al añadir los especiales.
+- **Validación (detalle)**: cada diana se comprueba en 24 puntos de su recorrido con `canHit()`, que despeja la velocidad para cada tiempo de vuelo (trayectoria con aceleración constante) y exige velocidad ≤ 95 % del máximo y ángulo permitido. También se exige que dos dianas no se solapen en los primeros 12 s. Medido: niveles 1–300 en 50 ms y ninguno se queda con menos dianas de las previstas.
 
 ## Archivos
 
@@ -93,7 +99,6 @@ Repositorio `arquero-pwa` en GitHub, Pages desde `main` en la raíz: `https://ac
 
 - Obstáculos (muros, árboles) entre el arquero y las dianas.
 - Dianas que solo cuentan en el centro, o que necesitan dos impactos.
-- Objetivos especiales: globos, manzanas, botellas.
 - Puntuación total y récord por nivel.
 - Ajustar la dificultad del viento tras probarlo en el móvil.
 - No usar personajes con derechos de autor (Angry Birds, etc.) en las nubes ni en otros dibujos: siempre diseños propios.
