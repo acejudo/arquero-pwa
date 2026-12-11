@@ -66,6 +66,17 @@ Juego de tiro con arco en horizontal: se arrastra hacia atrás para tensar el ar
 - **victoria y derrota**: `win`, `fail`, `intro` (frase del gato al empezar cada nivel, con las novedades).
 - **apuntar**, **dibujo** (`draw`, `drawArrow`, `drawArcher`, `drawWind`), **botones**, **ajustes**, **mascota**, **sonido**, **arranque**.
 
+## Escenarios, jefes y obstáculos
+
+- **Escenarios** (`THEMES`, `themeOf(n)`): cambian cada 10 niveles: 1–10 pradera, 11–20 atardecer (sol grande bajo), 21–30 noche (luna, estrellas, arquero claro), 31–40 nieve (copos, viento a rachas con `gust(t)`, entre ~20 % y ~180 % del valor; la banderola y el texto "· rachas" lo muestran), 41–50 playa (mar con olas y palmera de decorado); después vuelven a empezar. Cada uno define cielo, colinas, suelo, sol, color de nubes y del arquero. El gato saluda al entrar en uno nuevo (`THEMESAY`).
+- **Jefes** (`genBoss`): niveles 10, 20, 30… por turnos: torre de seis botellas sobre una mesa (`stand:0`, sin poste), racimo de cinco globos que suben juntos (`ox`/`oy` en `posAt`) y diana gigante (r 70) que aguanta 3 impactos (`hp`; los impactos van en `S.run.dmg`, con destello y puntos de vida encima). Flechas: impactos necesarios + 3. La tarjeta dice "¡Jefe del nivel N superado!" y la pantalla de niveles los marca como "jefe".
+- **Obstáculos** (`makeObstacle`): muro (desde el 13), árbol (desde el 15) y molino (desde el 24); el nivel que los presenta lo lleva seguro y después aparecen en el 45 % de los niveles normales, en x 420–600. Las flechas se clavan en muros, árboles y espantapájaros (`R.stuck`); en las aspas del molino se parten. Las aspas (forma `m`) giran y no cuentan al validar (basta esperar a que pasen); el resto sí, con `canHit(..., obs)`. Los objetivos se colocan a más de 75 de un obstáculo (y fuera del alcance de las aspas).
+- **Pájaro mensajero** (`stepBird`, `onGift`): desde el nivel 3, una vez por nivel entre los 4 y los 14 s cruza el cielo un pájaro azul con un saquito. Acertar al saquito (la flecha sigue volando) da 2 flechas (`S.run.extra`) y no cuenta como fallo ni rompe el combo. Al pájaro no se le puede dar.
+- **Cámara lenta** (`predict`): al disparar con un solo objetivo en pie, se simula la flecha; si va a tumbarlo, los últimos 0,45 s van a ×0,22 con zoom 1,7 sobre la flecha, y después 0,6 s a ×0,35 con zoom sobre el impacto (`R.cam`, `R.hold`, `R.slow`). Con movimiento reducido no hay cámara lenta ni zoom.
+- **Vibración** (`vib`, ajuste `opts.vib`, activada por defecto): 25 ms al acertar, patrón más largo en el centro o en el golpe final, 60 ms al chocar con un obstáculo, 12 ms al tensar al 100 % y triple al coger el regalo. Solo Android; en iPhone no existe.
+- **Nubes que reaccionan**: si la flecha atraviesa una nube animal, se sacude, crece un poco y dice su sonido (`OUCH`: "¡Oink!", "¡Beee!"…), con un "puf".
+- **Personalizar** (`LOOKS`, `S.look`, Ajustes → Personalizar): arco, plumas y cinta. Cada opción se desbloquea al reunir un total de estrellas (no se gastan). Al superar un nivel, si se desbloquea algo, sale un aviso. `check()` devuelve a la primera opción todo lo que no esté desbloqueado con las estrellas guardadas. La ventana deja ver al arquero a la izquierda.
+
 ## Nubes con forma de animal
 
 `makeClouds(n)` da 6 nubes por nivel con su propio `mulberry32(n*131+5)` (no toca el RNG de los niveles): las dos primeras siempre son animales y el resto, animal en un 45 % de los casos y nube normal en el resto. Animales: cerdo, gato, conejo, oveja, pez, pájaro, elefante y búho cascarrabias (de frente, con el ceño fruncido), dibujados en `drawCloud` con elipses y triángulos blancos y detalles en `#a9cdee`. Miran hacia donde sopla el viento y van más rápido cuanto más fuerte es. Al empezar un nivel sin novedades, el gato comenta una de ellas el 40 % de las veces (`CLOUDSAY`).
@@ -82,6 +93,7 @@ Crujido al tensar (cada 20 % de fuerza), chasquido de cuerda + silbido al soltar
 
 - Local: Live Server o abrir `index.html`. El service worker solo se registra en https.
 - Tamaños: 844×390 (móvil en horizontal), 1000×700 y 390×844 (aviso de girar).
+- Un nivel de cada escenario (10, 13, 24, 30, 35, 45 cubren jefes, obstáculos y los cinco paisajes). En headless, `navigator.vibrate` da un aviso "Blocked call… user hasn't tapped": es esperable sin toques reales.
 - Para jugar en headless: un solucionador en Node que extrae `levelDef` del script y busca ángulo y fuerza para cada diana, y eventos `PointerEvent` sintéticos sobre `#cv` (el script envuelve `setPointerCapture` en `try` porque con punteros sintéticos lanza un error).
 
 ## Despliegue
@@ -99,7 +111,7 @@ Repositorio `arquero-pwa` en GitHub, Pages desde `main` en la raíz: `https://ac
 
 ## Ideas pendientes
 
-- Obstáculos (muros, árboles) entre el arquero y las dianas.
-- Dianas que solo cuentan en el centro, o que necesitan dos impactos.
+- Reto del día: un nivel generado con la fecha como semilla, igual para todos, con récord del día y racha de días.
+- Dianas que solo cuentan en el centro.
 - Ajustar la dificultad del viento tras probarlo en el móvil.
 - No usar personajes con derechos de autor (Angry Birds, etc.) en las nubes ni en otros dibujos: siempre diseños propios.
