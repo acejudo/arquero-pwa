@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-qsfE/1XTuVKNuaR4pt9ETx4c/HL4tpd8CWmrcHEQrEs='; style-src 'sha256-NuUKSqi3HOWC3grk2SIsAxfluye+I10Fqu7WKAE/qEs='; font-src 'self'; img-src 'self'; manifest-src 'self'; worker-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-f8MceDPALLp9WxDS8q3buJDtHidrU/FWIGQr145/psE='; style-src 'sha256-t8euUlyXEgfwcV60ScVpYt0hd3Z5EofJpJe0qKPpoYY='; font-src 'self'; img-src 'self'; manifest-src 'self'; worker-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#3a8fd8">
 <meta name="description" content="Tensa el arco, calcula la parábola y acierta en todas las dianas. Niveles con viento y dianas que se mueven.">
@@ -89,8 +89,12 @@ header{position:absolute;z-index:6;top:0;left:0;right:0;display:flex;align-items
 .stars span.on:nth-child(1){animation:pop .4s both}
 @keyframes pop{from{transform:scale(0)}70%{transform:scale(1.25)}to{transform:scale(1)}}
 #grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(58px,1fr));gap:8px}
-.lv{height:62px;border-radius:14px;border:1px solid var(--edge);background:rgba(255,255,255,.08);color:var(--ink);font:800 20px/1 system-ui,sans-serif;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
+.lv{height:76px;border-radius:14px;border:1px solid var(--edge);background:rgba(255,255,255,.08);color:var(--ink);font:800 20px/1 system-ui,sans-serif;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
 .lv small{font-size:12px;letter-spacing:1px;color:#ffd93a}
+.lv .pts{font-size:11px;font-weight:700;letter-spacing:0;color:var(--dim)}
+.score{margin:0 0 6px;text-align:center;font:800 26px/1.1 system-ui,sans-serif;color:#fff}
+.score small{display:block;font:600 13px/1.3 system-ui,sans-serif;color:var(--dim)}
+.score .rec{display:block;margin-top:4px;font:800 16px/1.2 system-ui,sans-serif;color:#ffd93a}
 .lv.cur{border-color:#ffd93a;background:rgba(255,217,58,.14)}
 .phone{width:64px;height:64px;margin:0 auto 10px;display:block;fill:none;stroke:#fff;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;animation:turn 2s ease-in-out infinite}
 @keyframes turn{0%,30%{transform:rotate(0)}60%,100%{transform:rotate(-90deg)}}
@@ -141,7 +145,7 @@ header{position:absolute;z-index:6;top:0;left:0;right:0;display:flex;align-items
 </div>
 
 <div class="veil" id="win" hidden>
-  <div class="card"><h2 id="winT">¡Nivel superado!</h2><div class="stars" id="stars"><span>★</span><span>★</span><span>★</span></div><p id="winP"></p><button class="big" id="bNext">Siguiente nivel</button><button class="alt" id="bAgain">Repetir nivel</button></div>
+  <div class="card"><h2 id="winT">¡Nivel superado!</h2><div class="stars" id="stars"><span>★</span><span>★</span><span>★</span></div><div class="score" id="winS"></div><p id="winP"></p><button class="big" id="bNext">Siguiente nivel</button><button class="alt" id="bAgain">Repetir nivel</button></div>
 </div>
 
 <div class="veil" id="levels" hidden>
@@ -274,16 +278,17 @@ function genLevel(n,att){
 /* ---------- estado y guardado ---------- */
 // S se guarda: nivel, máximo desbloqueado, estrellas y la ronda en curso (dianas acertadas, flechas usadas, fallos).
 // R es la escena del nivel (posiciones, flecha en vuelo, flechas clavadas): no se guarda.
-function fresh(opts){return{lvl:1,max:1,stars:[],run:null,opts:opts||{guide:true,pet:true,sound:true}}}
+function fresh(opts){return{lvl:1,max:1,stars:[],best:[],run:null,opts:opts||{guide:true,pet:true,sound:true}}}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 const int=(x,min,max)=>Number.isInteger(x)&&x>=min&&x<=max;
 function check(d){
   if(!d||typeof d!=='object'||!int(d.max,1,99999)||!int(d.lvl,1,d.max))return null;
   const stars=Array.isArray(d.stars)&&d.stars.length<=d.max&&d.stars.every(s=>int(s,0,3))?d.stars.slice():[];
+  const best=Array.isArray(d.best)&&d.best.length<=d.max&&d.best.every(s=>int(s,0,99999))?d.best.slice():[];
   const r=d.run;let run=null;
-  if(r&&typeof r==='object'&&int(r.lvl,1,99999)&&Array.isArray(r.hit)&&r.hit.length<=6&&r.hit.every(h=>typeof h==='boolean')&&int(r.used,0,99)&&int(r.miss,0,99))run={lvl:r.lvl,hit:r.hit.slice(),used:r.used,miss:r.miss};
+  if(r&&typeof r==='object'&&int(r.lvl,1,99999)&&Array.isArray(r.hit)&&r.hit.length<=6&&r.hit.every(h=>typeof h==='boolean')&&int(r.used,0,99)&&int(r.miss,0,99))run={lvl:r.lvl,hit:r.hit.slice(),used:r.used,miss:r.miss,pts:int(r.pts,0,99999)?r.pts:0,combo:int(r.combo,0,99)?r.combo:0};
   const o=d.opts&&typeof d.opts==='object'?d.opts:{};
-  return{lvl:d.lvl,max:d.max,stars,run,opts:{guide:o.guide!==false,pet:o.pet!==false,sound:o.sound!==false}};
+  return{lvl:d.lvl,max:d.max,stars,best,run,opts:{guide:o.guide!==false,pet:o.pet!==false,sound:o.sound!==false}};
 }
 function load(){try{const d=check(JSON.parse(localStorage.getItem(KEY)||'null'));if(d)return d}catch(e){}return fresh()}
 const left=()=>R.def.arrows-S.run.used;
@@ -294,7 +299,7 @@ function startLevel(n,restore){
   R={def,time:0,arrow:null,ground:[],trail:null,fl:[],ang:-.35,tl:def.targets.map((t,i)=>({...t,i,done:false,gone:false,hitT:0,fx:0,fy0:0,fy:0,fv:0,arrows:[]})),clouds:makeClouds(n),obs:def.obs,stuck:[],parts:[]};
   const r=S.run;
   if(restore&&r&&r.lvl===n&&r.hit.length===R.tl.length&&r.used<def.arrows&&!r.hit.every(Boolean))r.hit.forEach((h,i)=>{if(h)R.tl[i].done=R.tl[i].gone=true});
-  else S.run={lvl:n,hit:R.tl.map(()=>false),used:0,miss:0};
+  else S.run={lvl:n,hit:R.tl.map(()=>false),used:0,miss:0,pts:0,combo:0};
   S.lvl=n;busy=false;aim=null;disarm();
   hud();save();
 }
@@ -304,7 +309,7 @@ function startLevel(n,restore){
 const noun=d=>R.tl.every(t=>t.t==='diana')?(d===1?'diana':'dianas'):(d===1?'objetivo':'objetivos');
 function hud(){
   const l=left(),d=alive().length;
-  $('sub').textContent=`Nivel ${S.lvl} · ${l} ${l===1?'flecha':'flechas'} · ${d} ${noun(d)}`;
+  $('sub').textContent=`Nivel ${S.lvl} · ${l} ${l===1?'flecha':'flechas'} · ${d} ${noun(d)} · ${S.run.pts} pts`;
   $('petw').hidden=!S.opts.pet;
   fit();
 }
@@ -381,7 +386,9 @@ function shoot(a){
   R.arrow={x:g.tip.x,y:g.tip.y,vx:g.d.x*a.p*VMAX,vy:g.d.y*a.p*VMAX,t:0,path:[[g.tip.x,g.tip.y]],near:1e9,land:0};
   R.ang=a.ang;busy=true;sndShoot(a.p);hud();
 }
-const SPEC={manzana:{txt:'¡Manzana! +10',col:'#ff6b5e',snd:()=>sndApple()},botella:{txt:'¡Crash! +8',col:'#5fe08f',snd:()=>sndGlass()},globo:{txt:'¡Pum! +5',col:'#ffd23a',snd:()=>sndPop()}};
+const SPEC={manzana:{txt:'¡Manzana!',pts:10,col:'#ff6b5e',snd:()=>sndApple()},botella:{txt:'¡Crash!',pts:8,col:'#5fe08f',snd:()=>sndGlass()},globo:{txt:'¡Pum!',pts:5,col:'#ffd23a',snd:()=>sndPop()}};
+// Combo: cada acierto seguido multiplica los puntos (×1, ×2, ×3, ×4 como máximo); un fallo lo reinicia.
+const MAXMULT=4,BONUS=5; // BONUS: puntos por flecha sobrante al superar el nivel
 // Trozos que salen volando (cristal o goma) y caen con la gravedad.
 function burst(p,col,n){for(let i=0;i<n;i++)R.parts.push({x:p.x,y:p.y,vx:(Math.random()-.3)*360,vy:-60-Math.random()*280,rot:Math.random()*6,vr:(Math.random()-.5)*16,col,sz:3+Math.random()*5,life:1+Math.random()*.4})}
 function onHit(t,p,q){
@@ -389,14 +396,17 @@ function onHit(t,p,q){
   t.done=true;t.hitT=R.time;t.fx=p.x;t.fy0=p.y;t.arrows.push({ox:q.x-p.x,oy:q.y-p.y,a:Math.atan2(A.vy,A.vx)});
   S.run.hit[t.i]=true;R.trail=A.path;R.arrow=null;save();
   const sp=SPEC[t.t];
-  if(!sp){R.fl.push({x:p.x,y:p.y-t.r-12,txt:ring===0?'¡Diana! +10':'+'+PTS[ring],col:RING[ring===4?3:ring],t:0});sndHit(ring)}
+  S.run.combo++;const mult=Math.min(MAXMULT,S.run.combo),gain=(sp?sp.pts:PTS[ring])*mult;S.run.pts+=gain;save();
+  if(mult>1){R.fl.push({x:p.x,y:p.y-t.r-44,txt:`Combo ×${mult}`,col:'#ff9f1a',t:0});sndCombo(mult)}
+  if(!sp){R.fl.push({x:p.x,y:p.y-t.r-12,txt:ring===0?`¡Diana! +${gain}`:'+'+gain,col:RING[ring===4?3:ring],t:0});sndHit(ring)}
   else{
-    R.fl.push({x:p.x,y:p.y-t.r-16,txt:sp.txt,col:sp.col,t:0});sp.snd();
+    R.fl.push({x:p.x,y:p.y-t.r-16,txt:`${sp.txt} +${gain}`,col:sp.col,t:0});sp.snd();
     if(t.t!=='manzana'){t.gone=true;burst(p,t.t==='botella'?'#2fae5f':t.col,t.t==='botella'?16:11)} // la manzana cae con la flecha; botellas y globos revientan
   }
   hud();
   if(alive().length===0){petSay('party',pick(PH.party),2400);end(win)}
   else if(left()<=0){end(fail)}
+  else if(mult>=2)petSay(mult>=3?'party':'happy',pick(PH['combo'+mult]),1800,'#ff9f1a'); // el gato se emociona más con cada acierto seguido
   else if(sp)petSay('happy',pick(PH[t.t]),1600,sp.col);
   else if(ring===0){petSay('party',pick(PH.bull),1600,RING[0])}
   else if(left()===1&&alive().length===1)petSay('worried',pick(PH.last),1800);
@@ -404,11 +414,12 @@ function onHit(t,p,q){
 }
 function onMiss(kind){
   const ground=kind==='ground';
-  const A=R.arrow;S.run.miss++;R.trail=A.path;R.arrow=null;save();hud();
+  const A=R.arrow,lost=S.run.combo;S.run.miss++;S.run.combo=0;R.trail=A.path;R.arrow=null;save();hud();
   if(left()<=0){end(fail);return}
   let near=null;for(const t of alive()){const p=posAt(t,R.time);if(!near||Math.abs(p.x-A.x)<Math.abs(near.x-A.x))near=p}
   if(left()===1)petSay('worried',pick(PH.last),1800);
   else if(kind==='obs')petSay('worried',pick(PH.scare),1800);
+  else if(lost>=2)petSay('worried',pick(PH.broke),1800);
   else if(A.near<30)petSay('worried',pick(PH.almost),1600);
   else if(ground&&near&&A.x<near.x-40)petSay('think',pick(PH.short),1600);
   else if(near&&A.x>near.x)petSay('think',pick(PH.long),1600);
@@ -422,12 +433,19 @@ async function end(fn){busy=true;R.ending=true;await wait(900);fn()}
 let lastWon=0;
 function win(){
   const n=S.lvl,m=S.run.miss,st=m===0?3:m===1?2:1;
+  const bonus=left()*BONUS,total=S.run.pts+bonus,prev=S.best[n-1]||0,rec=total>prev;S.run.pts=total;
   while(S.stars.length<n)S.stars.push(0);
+  while(S.best.length<n)S.best.push(0);S.best[n-1]=Math.max(prev,total);
   S.stars[n-1]=Math.max(S.stars[n-1],st);S.max=Math.max(S.max,n+1);S.lvl=n+1;lastWon=n;save(); // la ronda terminada se queda en S.run: al cargar, startLevel la descarta (otro nivel)
   sndWin();
   $('winT').textContent=`¡Nivel ${n} superado!`;
   [...$('stars').children].forEach((s,i)=>s.classList.toggle('on',i<st));
   $('stars').hidden=false;
+  const sm=el('small'),rl=el('span','rec');
+  sm.textContent=bonus?`Incluye ${bonus} por ${left()===1?'la flecha sobrante':`${left()} flechas sobrantes`}`:'';
+  rl.textContent=rec&&prev>0?`¡Nuevo récord! (antes ${prev})`:rec?'':`Récord: ${prev}`;
+  $('winS').replaceChildren(`${total} puntos`,sm,rl);$('winS').hidden=false;hud();
+  if(rec&&prev>0)setTimeout(()=>petSay('party',pick(PH.record),2400),700);
   $('winP').textContent=m===0?'Sin fallar ni una flecha.':m===1?'Con un fallo. Sin fallos son 3 estrellas.':`Con ${m} fallos. Sin fallos son 3 estrellas.`;
   $('bNext').textContent='Siguiente nivel';$('bAgain').hidden=false;
   $('win').hidden=false;
@@ -443,7 +461,7 @@ function win(){
 function fail(){
   const d=alive().length;lastWon=0;save(); // sin flechas: al cargar, startLevel descarta la ronda
   sndFail();petSay('worried',pick(PH.fail),2400);
-  $('winT').textContent='¡Sin flechas!';$('stars').hidden=true;
+  $('winT').textContent='¡Sin flechas!';$('stars').hidden=true;$('winS').hidden=true;
   $('winP').textContent=d===1?`Quedaba un${noun(1)==='diana'?'a':''} ${noun(1)}. ¡Otra vez!`:`Quedaban ${d} ${noun(d)}. ¡Otra vez!`;
   $('bNext').textContent='Reintentar';$('bAgain').hidden=true;
   $('win').hidden=false;
@@ -567,6 +585,10 @@ function draw(){
   for(const f of R.fl){c.globalAlpha=Math.max(0,1-f.t/1.2);c.lineWidth=5;c.strokeStyle='rgba(20,30,60,.6)';c.strokeText(f.txt,f.x,f.y-f.t*50);c.fillStyle=f.col;c.fillText(f.txt,f.x,f.y-f.t*50)}
   c.globalAlpha=1;
   // ángulo y fuerza mientras apunta
+  if(S.run.combo>=2&&!R.ending){
+    const m=Math.min(MAXMULT,S.run.combo),z=RM?1:1+.06*Math.sin(T*6),s=`Combo ×${m}`;
+    c.save();c.translate(SH.x,SH.y-98);c.scale(z,z);c.font='900 24px system-ui,sans-serif';c.lineWidth=5;c.strokeStyle='rgba(90,30,0,.6)';c.strokeText(s,0,0);c.fillStyle=m>=4?'#ff4d2e':m>=3?'#ff7a1a':'#ff9f1a';c.fillText(s,0,0);c.restore();
+  }
   if(aim&&aim.p>0){c.font='800 20px system-ui,sans-serif';const s=`${Math.round(-aim.ang*180/Math.PI)}° · ${Math.round(aim.p*100)}%`;c.lineWidth=4;c.strokeStyle='rgba(20,30,60,.55)';c.strokeText(s,SH.x,SH.y-60);c.fillStyle='#fff';c.fillText(s,SH.x,SH.y-60)}
   // ayuda del nivel 1: una mano que arrastra hacia atrás
   if(S.lvl===1&&S.run.used===0&&!aim&&!RM){
@@ -726,7 +748,8 @@ $('bLevels').addEventListener('click',()=>{
   const g=$('grid');
   g.replaceChildren(...Array.from({length:S.max},(_,i)=>{
     const n=i+1,b=el('button','lv'+(n===S.lvl?' cur':'')),s=el('small'),st=S.stars[i]||0;
-    b.append(String(n),s);s.textContent=n<S.max||st?'★'.repeat(st)+'☆'.repeat(3-st):'nuevo';b.setAttribute('aria-label',`Nivel ${n}, ${st} estrellas`);
+    const pt=el('span','pts'),best=S.best[i]||0;pt.textContent=best?`${best} pts`:'';
+    b.append(String(n),s,pt);s.textContent=n<S.max||st?'★'.repeat(st)+'☆'.repeat(3-st):'nuevo';b.setAttribute('aria-label',`Nivel ${n}, ${st} estrellas`+(best?`, récord ${best} puntos`:''));
     b.addEventListener('click',()=>{$('levels').hidden=true;startLevel(n);intro()});return b;
   }));
   $('levels').hidden=false;
@@ -750,6 +773,8 @@ addEventListener('keydown',e=>{if(e.key==='Escape'){$('set').hidden=true;$('leve
 const PH={hit:['¡Bien!','¡Dentro!','¡Buen tiro!','¡Eso es!'],bull:['¡En el centro!','¡Diana!','¡Ojo de halcón!','¡Miau-ravilloso!'],party:['¡Lo has conseguido!','¡Campeón!','¡Todas abajo!'],
   miss:['¡Uy!','Ajusta un poco','Respira y otra vez'],almost:['¡Por un pelo!','¡Casi casi!','¡Rozando!'],short:['Te has quedado corto','Un poco más de fuerza'],long:['Te has pasado','Un poco menos de fuerza'],
   manzana:['¡Justo en la manzana!','¡Como Guillermo Tell!','¡Ñam, manzana!'],botella:['¡Crash!','¡En mil pedazos!','¡Botella fuera!'],globo:['¡Pum!','¡Explotó!','¡Globo fuera!'],
+  combo2:['¡Dos seguidas! ×2','¡Combo ×2!','¡Racha!'],combo3:['¡Tres seguidas! ¡×3!','¡Imparable!','¡Qué racha!'],combo4:['¡¡×4!! ¡Increíble!','¡Eres una máquina!','¡Miau-ravilloso! ¡×4!'],
+  broke:['¡Adiós combo!','Se rompió la racha…'],record:['¡Nuevo récord!','¡Récord batido!','¡Mejor que nunca!'],
   scare:['¡Pobre espantapájaros!','¡A la manzana, no a él!','¡Ay, el espantapájaros!'],
   last:['¡Última flecha!','Respira… la última'],fail:['¡Oh, no!','Otra vez será','¡Casi lo tenías!'],
   pat:['¡Miau!','¡Prrr!','¡Miau, miau!'],angry:['¡Fffff! ¡Déjame!','¡Ya vale! ¡Fffff!','¡Grrr! ¡Basta ya!']};
@@ -822,6 +847,7 @@ function sndPop(){hiss(.07,{f:1500,q:.4,v:.55});tone(200,{f2:60,d:.09,v:.3})}
 function sndGlass(){hiss(.3,{f:5200,f2:2800,q:1.2,v:.22});[2637,3322,2960,3951,3136].forEach((f,i)=>tone(f,{t:.02+i*.04,d:.2,type:'triangle',v:.06}))}
 function sndApple(){tone(300,{f2:110,d:.1,v:.4});hiss(.07,{f:1400,q:.8,v:.18});tone(1318,{t:.07,d:.3,type:'triangle',v:.08})}
 function sndScare(){hiss(.14,{f:450,q:.6,v:.25});tone(110,{f2:70,d:.1,v:.2})}
+function sndCombo(m){const f=784*Math.pow(2,(m-2)*4/12);tone(f,{t:.1,d:.22,type:'triangle',v:.1});tone(f*1.5,{t:.17,d:.3,type:'triangle',v:.09})}
 function sndWin(){[523,659,784,1047,1319].forEach((f,i)=>tone(f,{t:i*.09,d:.45,type:'triangle',v:.16}))}
 function sndFail(){[392,330,262].forEach((f,i)=>tone(f,{t:i*.16,d:.4,type:'triangle',v:.15}))}
 function sndMeow(){

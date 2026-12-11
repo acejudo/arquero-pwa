@@ -19,6 +19,8 @@ Juego de tiro con arco en horizontal: se arrastra hacia atrás para tensar el ar
 - **La guía de puntos solo tiene en cuenta la gravedad**, no el viento: calcularlo es parte del juego. Su largo (en segundos de vuelo) baja con el nivel: 1,1 s (1–4), 0,65 s (5–10), 0,38 s (11+).
 - **Dianas**: anillos de 10/8/6/4/2 puntos (oro, rojo, azul, negro, blanco). Un acierto la tumba; los puntos son solo decorativos.
 - **Flechas**: dianas + 3 hasta el nivel 9, + 2 del 10 al 19, + 1 a partir del 20.
+- **Puntos y combo**: diana 10/8/6/4/2 según el anillo, manzana 10, botella 8, globo 5. Cada acierto seguido sube el combo (`S.run.combo`) y multiplica los puntos ×1, ×2, ×3, ×4 (`MAXMULT`); un fallo lo pone a 0. Al superar el nivel se suman 5 por flecha sobrante (`BONUS`). Con combo ≥ 2 se ve "Combo ×N" encima del arquero; el gato pasa de `happy` a `party` según sube y dice "¡Adiós combo!" si se rompe.
+- **Récord**: `S.best[n-1]` guarda la mejor puntuación de cada nivel. La tarjeta final muestra puntos, bonus y "¡Nuevo récord!" o "Récord: N"; la pantalla de niveles lo muestra bajo las estrellas.
 - **Estrellas**: 3 sin fallos, 2 con uno, 1 con más. Sin flechas y con dianas en pie: "¡Sin flechas!" y se repite.
 - **Progresión** (`levelDef` → `genLevel`): 1–3 una diana fija; 4+ dos; 5+ viento (5 y 6 siempre; desde el 7, 20 % de niveles sin viento); 6+ dianas que suben y bajan; 7+ manzanas; 8+ botellas; 9+ tres objetivos; 10+ de lado a lado; 12+ globos; 16+ cuatro en los múltiplos de 3; 18+ en círculo. El radio baja de ~45 a 20 y el viento sube hasta 10.
 - **Objetivos especiales** (campo `t` de cada objetivo: `diana`, `manzana`, `botella`, `globo`). Desde el nivel 7, cada objetivo tiene un 35 % de ser especial; el primero de los niveles 7, 8 y 12 es siempre el que se presenta (`SPECIAL`).
@@ -99,6 +101,5 @@ Repositorio `arquero-pwa` en GitHub, Pages desde `main` en la raíz: `https://ac
 
 - Obstáculos (muros, árboles) entre el arquero y las dianas.
 - Dianas que solo cuentan en el centro, o que necesitan dos impactos.
-- Puntuación total y récord por nivel.
 - Ajustar la dificultad del viento tras probarlo en el móvil.
 - No usar personajes con derechos de autor (Angry Birds, etc.) en las nubes ni en otros dibujos: siempre diseños propios.
