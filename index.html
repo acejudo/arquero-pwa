@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-K4J/JctQrwmg4wpwYg2iKdVFz1OS/QojtDX9xAl4ZKc='; style-src 'sha256-Nx+TTZ3kPMwIklmj/q+t0/8wRO4VZ4MTjxdHv9swihk='; font-src 'self'; img-src 'self'; manifest-src 'self'; worker-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-D92BKqyAre7sbHyFDBYXY9sxclfOhZYjDL4YlspxJTM='; style-src 'sha256-Nx+TTZ3kPMwIklmj/q+t0/8wRO4VZ4MTjxdHv9swihk='; font-src 'self'; img-src 'self'; manifest-src 'self'; worker-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#3a8fd8">
 <meta name="description" content="Tensa el arco, calcula la parábola y acierta en todas las dianas. Niveles con viento y dianas que se mueven.">
@@ -369,7 +369,7 @@ function check(d){
   // aspecto: índices válidos y ya desbloqueados con las estrellas que hay; si no, el primero
   const lk=d.look&&typeof d.look==='object'?d.look:{},ts=stars.reduce((a,b)=>a+b,0),look={};
   for(const k in LOOKS)look[k]=int(lk[k],0,LOOKS[k].items.length-1)&&LOOKS[k].items[lk[k]][2]<=ts?lk[k]:0;
-  return{lvl:d.lvl,max:d.max,stars,best,look,run,opts:{guide:o.guide!==false,pet:o.pet!==false,sound:o.sound!==false,vib:o.vib!==false}};
+  return{lvl:d.lvl,max:d.max,stars,best,look,seenBird:d.seenBird===true,run,opts:{guide:o.guide!==false,pet:o.pet!==false,sound:o.sound!==false,vib:o.vib!==false}};
 }
 function load(){try{const d=check(JSON.parse(localStorage.getItem(KEY)||'null'));if(d)return d}catch(e){}return fresh()}
 const left=()=>R.def.arrows+S.run.extra-S.run.used;
@@ -466,7 +466,12 @@ function step(dt){
 // Pájaro mensajero: cruza el cielo una vez por nivel (desde el 3) con un saquito. Acertar al saquito da 2 flechas.
 function stepBird(dt){
   const v=W2();
-  if(!R.bird&&R.time>R.birdAt&&!R.ending){const dir=Math.random()<.5?1:-1;R.bird={x:dir>0?v.x0-60:v.x1+60,y:130+Math.random()*110,vx:dir*(150+Math.random()*60),bag:true};R.birdAt=1e9}
+  if(!R.bird&&R.time>R.birdAt&&!R.ending){
+    const dir=Math.random()<.5?1:-1;R.bird={x:dir>0?v.x0-60:v.x1+60,y:130+Math.random()*110,vx:dir*(150+Math.random()*60),bag:true};R.birdAt=1e9;
+    // la primera vez el gato explica qué hacer; después solo avisa a veces
+    if(!S.seenBird){S.seenBird=true;save();petSay('think','¡Dale al saquito del pájaro! Lleva flechas',2600,'#7ef0ff')}
+    else if(Math.random()<.4)petSay('hello',pick(PH.bird),1600,'#7ef0ff');
+  }
   const B=R.bird;
   if(B){B.x+=B.vx*dt;if(!B.bag)B.y-=60*dt;if(B.x<v.x0-120||B.x>v.x1+120)R.bird=null}
   if(R.drop){R.drop.vy+=G*.6*dt;R.drop.y+=R.drop.vy*dt;R.drop.x+=R.drop.vx*dt;if(R.drop.y>GROUND-8)R.drop=null}
@@ -873,7 +878,13 @@ function drawPalm(c,x){
 // Pájaro mensajero (propio del juego): azul, con un saquito de flechas colgando de las patas.
 function drawBird(c,B,T){
   const d=Math.sign(B.vx),f=Math.sin(T*14)*10;
-  if(B.bag){c.strokeStyle='#5a3a22';c.lineWidth=1.5;c.beginPath();c.moveTo(B.x,B.y+8);c.lineTo(B.x,B.y+24);c.stroke();drawSack(c,B.x,B.y+34)}
+  if(B.bag){
+    // halo que late alrededor del saquito para que se vea que es el objetivo
+    const pu=RM?.5:.5+.5*Math.sin(T*6),gl=c.createRadialGradient(B.x,B.y+34,4,B.x,B.y+34,26+pu*6);
+    gl.addColorStop(0,'rgba(126,240,255,.55)');gl.addColorStop(1,'rgba(126,240,255,0)');c.fillStyle=gl;c.beginPath();c.arc(B.x,B.y+34,32,0,7);c.fill();
+    c.strokeStyle=`rgba(126,240,255,${.5+pu*.4})`;c.lineWidth=2;c.beginPath();c.arc(B.x,B.y+34,17+pu*3,0,7);c.stroke();
+    c.strokeStyle='#5a3a22';c.lineWidth=1.5;c.beginPath();c.moveTo(B.x,B.y+8);c.lineTo(B.x,B.y+24);c.stroke();drawSack(c,B.x,B.y+34);
+  }
   c.save();c.translate(B.x,B.y);c.scale(d,1);
   c.fillStyle='#3a7bd5';c.beginPath();c.ellipse(0,0,16,10,0,0,7);c.fill();c.beginPath();c.arc(13,-6,8,0,7);c.fill();
   c.fillStyle='#ffb02e';c.beginPath();c.moveTo(20,-7);c.lineTo(28,-4);c.lineTo(20,-2);c.fill();
@@ -1005,6 +1016,7 @@ const PH={hit:['¡Bien!','¡Dentro!','¡Buen tiro!','¡Eso es!'],bull:['¡En el 
   manzana:['¡Justo en la manzana!','¡Como Guillermo Tell!','¡Ñam, manzana!'],botella:['¡Crash!','¡En mil pedazos!','¡Botella fuera!'],globo:['¡Pum!','¡Explotó!','¡Globo fuera!'],
   combo2:['¡Dos seguidas! ×2','¡Combo ×2!','¡Racha!'],combo3:['¡Tres seguidas! ¡×3!','¡Imparable!','¡Qué racha!'],combo4:['¡¡×4!! ¡Increíble!','¡Eres una máquina!','¡Miau-ravilloso! ¡×4!'],
   broke:['¡Adiós combo!','Se rompió la racha…'],record:['¡Nuevo récord!','¡Récord batido!','¡Mejor que nunca!'],
+  bird:['¡El pájaro mensajero!','¡Mira, el saquito!','¡Flechas a la vista!'],
   gift:['¡Flechas de regalo!','¡Gracias, pajarito!','¡Correo aéreo!'],boss:['¡Jefe derrotado!','¡Eres la leyenda del arco!','¡Lo has tumbado todo!'],
   muro:['¡Bonk! Por encima del muro','Ese muro estorba…'],arbol:['¡Al árbol no!','Las hojas lo han parado'],molino:['¡Las aspas!','Espera a que pasen las aspas'],
   scare:['¡Pobre espantapájaros!','¡A la manzana, no a él!','¡Ay, el espantapájaros!'],
